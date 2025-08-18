@@ -1,41 +1,45 @@
-# 🍉 Fruit Ninja - Multiplayer Game
+# 🍉 Fruit Ninja – Multiplayer Edition
 
-A real-time multiplayer fruit ninja game with room-based gameplay, built with NestJS backend and Pixi.js frontend. Players can create or join rooms, slice fruits together, and compete for the highest score.
+A stunning real-time multiplayer fruit ninja game with modern UI design, room-based gameplay, and immersive visual effects. Built with NestJS backend and Pixi.js frontend, featuring floating fruit animations and glassmorphism design elements.
 
 ![Game Preview](https://img.shields.io/badge/Status-Active-green)
 ![Backend](https://img.shields.io/badge/Backend-NestJS-red)
 ![Frontend](https://img.shields.io/badge/Frontend-Pixi.js-blue)
 ![WebSocket](https://img.shields.io/badge/WebSocket-Socket.io-yellow)
+![UI](https://img.shields.io/badge/Design-Modern_Glassmorphism-purple)
 
 ## Features
 
 ### Multiplayer Gameplay
-- **Room System**: Create or join game rooms with unique codes
-- **Real-time Leaderboard**: Live score tracking for all players
-- **Room Owner Controls**: Room creator can start/restart games
-- **Player Management**: Dynamic player list with owner status
-- **2-Minute Game Sessions**: Timed matches with countdown
+- **Room System**: Create or join game rooms with unique 6-character codes
+- **Real-time Leaderboard**: Live score tracking for all players with animated updates
+- **Room Owner Controls**: Room creator can start/restart games and manage sessions
+- **Player Management**: Dynamic player list with owner status and crown indicators
+- **2-Minute Game Sessions**: Timed matches with countdown and automatic game end
+- **Share Room Feature**: Easy sharing with Web Share API or clipboard integration
 
 ### Core Gameplay
-- **Real-time Matrix**: 100x100 grid updated at 24 FPS
-- **Slicing Mechanics**: Mouse/touch slicing with visual effects
-- **Particle Effects**: Visual feedback for sliced fruits
-- **Score System**: Points based on fruit type and difficulty
-- **Timer System**: 2-minute game sessions with countdown
+- **Real-time Matrix**: 100×100 grid updated at 60 FPS with smooth animations
+- **Advanced Slicing**: Mouse/touch slicing with visual trails and particle effects
+- **Dynamic Physics**: Gravity simulation with realistic fruit movement
+- **Score System**: Points based on fruit rarity and player skill
+- **Visual Effects**: Slice trails, particle explosions, and smooth transitions
 
-### Fruit Types
-- **Apple** 🍎: Common, balanced (speed: 0.8, score: 5)
-- **Orange** 🍊: Medium rare, large (speed: 1.0, score: 8)
-- **Banana** 🍌: Rare, fast (speed: 1.2, score: 10)
-- **Cherry** 🍒: Very rare, fastest (speed: 1.8, score: 15)
-- **Watermelon** 🍉: Super rare, largest (speed: 0.4, score: 20)
+### 🍎 Fruit Types & Scoring
+- **Apple** 🍎: Common fruit (speed: 2.0, score: 5, radius: 6)
+- **Orange** 🍊: Medium rare (speed: 1.8, score: 8, radius: 10)
+- **Banana** 🍌: Rare fruit (speed: 1.5, score: 10, radius: 3)
+- **Cherry** 🍒: Very rare (speed: 2.2, score: 15, radius: 8)
+- **Watermelon** 🍉: Super rare (speed: 1.2, score: 20, radius: 10)
 
-### Technical Features
-- **Responsive Design**: Auto-scales for all devices
-- **Performance Optimized**: Efficient rendering and updates
-- **Health Dashboard**: Real-time server monitoring
-- **Social Media Ready**: Meta tags and preview images
-- **Mobile Optimized**: Touch controls and PWA support
+
+### Technical Excellence
+- **Performance Optimized**: Efficient rendering with 60 FPS game loop
+- **Real-time WebSocket**: Socket.IO with automatic reconnection and graceful handling
+- **Health Monitoring**: Comprehensive server dashboard with live metrics
+- **PWA Ready**: Mobile-optimized with app-like experience
+- **Cross-Platform**: Works seamlessly on desktop, tablet, and mobile
+- **Modern JavaScript**: ES6 modules with clean, maintainable code architecture
 
 ## Quick Start
 
@@ -57,10 +61,10 @@ cd frontend
 npm install
 npm start
 \`\`\`
-**Frontend runs on:** http://localhost:5000
+**Frontend runs on:** http://localhost:3050
 
 ### 3. Open Game
-Navigate to http://localhost:5000 in your browser
+Navigate to http://localhost:3050 in your browser
 
 ## Project Structure
 
@@ -94,54 +98,76 @@ fruit-ninja/
 └── README.md                    # Documentation
 ```
 
-## Game Flow
+## 🎯 Game Flow
 
-1. **Landing Page**
-   - Enter username
-   - Create new room or join existing
-   - View server health dashboard
+1. ** Landing Page** (`/landing.html`)
+   - Modern glassmorphism interface with floating fruit background
+   - Radio button selection: Create New Game or Join Existing
+   - Smart form validation with real-time feedback
+   - Auto-fill room codes from shared URLs
+   - "How to Play" modal with step-by-step instructions
 
-2. **Waiting Room**
-   - See room code
-   - View connected players
-   - Room owner can start game
+2. ** Waiting Room**
+   - Display room code with one-click sharing functionality
+   - Live player list with owner indicators (crown emoji)
+   - Start game button (owner only)
+   - Real-time player join/leave notifications
 
-3. **Game Session**
-   - 2-minute timed matches
-   - Real-time score updates
-   - Live leaderboard
-   - Slice fruits for points
-   - Visual effects and feedback
+3. ** Game Session**
+   - Immersive full-screen game experience with floating fruit background
+   - 2-minute timed matches with live countdown
+   - Real-time score updates with animated effects
+   - Dynamic leaderboard with position changes
+   - Advanced slice mechanics with particle effects
+   - Responsive touch/mouse controls
 
-4. **Game End**
-   - Final scores displayed
-   - Winner announcement
-   - Option to restart (room owner)
+4. ** Game End**
+   - Stunning podium display with 1st, 2nd, 3rd place winners
+   - Crown animations and visual effects
+   - Complete final leaderboard with all players
+   - Restart option for room owners
+   - Back to landing page functionality
 
-## Health Dashboard
+##  Health Dashboard
 
-Monitor server health and game statistics:
-- Active rooms and players
-- Server uptime and memory usage
-- Room-specific statistics
-- Real-time fruit counts
-- System performance metrics
+The comprehensive health dashboard (`/health.html`) provides real-time monitoring:
+- **System Metrics**: CPU usage, memory consumption, uptime tracking
+- **Game Statistics**: Active rooms, player counts, game sessions
+- **Room Details**: Live room-by-room breakdown with player lists
+- **Performance Monitoring**: Server response times and connection status
+- **Auto-refresh**: Updates every 5 seconds for real-time insights
 
-## API Endpoints
+## 🔌 API Endpoints
 
-### Health Check
+### REST API
 \`\`\`bash
 GET /health
-# Returns: { status, uptime, memory, game stats }
+# Returns comprehensive server status:
+{
+  "status": "ok",
+  "uptime": "5m 30s", 
+  "memory": { "rss": "45MB", "heapUsed": "32MB" },
+  "game": {
+    "gameRooms": { "totalRooms": 3, "activeGames": 1 },
+    "gameStatus": "running"
+  }
+}
 \`\`\`
 
-### Room Management
-\`\`\`bash
-# Room operations handled via WebSocket:
-- create_room
-- join_room
-- start_game
-- slice (for fruit slicing)
+### WebSocket Events
+\`\`\`javascript
+// Room Management
+socket.emit('create_room', { username })
+socket.emit('join_room', { username, roomCode })
+socket.emit('start_game')
+
+// Game Actions  
+socket.emit('slice', { fruitId, roomCode })
+
+// Real-time Updates
+socket.on('matrix:update', (data))
+socket.on('leaderboard:update', (data))
+socket.on('game:end', (data))
 \`\`\`
 
 ## Development
@@ -189,24 +215,39 @@ BACKEND_URL=wss://your-backend-url
 4. Push to branch (\`git push origin feature/amazing-feature\`)
 5. Open Pull Request
 
-## Future Enhancements
 
-- [x] Player interaction (slicing fruits)
-- [x] Score system and leaderboards
-- [x] Multiplayer support
-- [x] Mobile touch controls
-- [x] Particle effects
-- [ ] Sound effects and music
-- [ ] Multiple difficulty levels
-- [ ] Fruit combo systems
-- [ ] Power-ups and special effects
+### Planned Features
+- [ ] **Audio System**: Sound effects, background music, and audio feedback
+- [ ] **Difficulty Modes**: Easy, Normal, Hard with different fruit spawn rates
+- [ ] **Combo System**: Multi-fruit slicing bonuses and streak multipliers
+- [ ] **Power-ups**: Time freeze, score multiplier, fruit magnet effects
+- [ ] **Tournaments**: Bracket-style competitions with multiple rounds
+- [ ] **Player Profiles**: Stats tracking, achievements, and customization
+- [ ] **Spectator Mode**: Watch ongoing games without participating
 
-## Support
+## Technology Stack
 
-- **Issues**: Open a GitHub issue
-- **Documentation**: Check inline code comments
-- **Health**: Visit the /health dashboard
+### Backend
+- **Framework**: NestJS with TypeScript
+- **WebSocket**: Socket.IO for real-time communication
+- **Architecture**: Modular design with services and gateways
+- **Features**: Dependency injection, decorators, and middleware
+
+### Frontend  
+- **Rendering**: Pixi.js for high-performance 2D graphics
+- **UI Framework**: Vanilla JavaScript with ES6 modules
+- **Styling**: Modern CSS with custom properties and animations
+- **Design**: Glassmorphism, radial gradients, and particle effects
+
+
+## Support & Contributing
+
+- ** Issues**: [Open a GitHub issue](https://github.com/mberrishdev/fruit-ninja/issues)
+- ** Documentation**: Check inline code comments and JSDoc
+- ** Health**: Visit `/health.html` for server monitoring
+- ** Contributing**: Fork, create feature branch, and submit PR
 
 ---
 
-**Built with ❤️ using NestJS, Pixi.js, and Socket.io**
+**🎮 Built with ❤️ using NestJS, Pixi.js, Socket.IO, and modern web technologies**  
+*Experience the future of multiplayer gaming with stunning visuals and smooth gameplay*

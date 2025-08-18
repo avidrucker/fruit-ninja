@@ -41,7 +41,12 @@
       body {
         margin: 0;
         padding: 0;
-        background-color: #1a1a2e;
+        background: radial-gradient(
+            1200px 600px at 10% -10%,
+            #1b1f39 0,
+            #0f1220 55%
+          ),
+          #0f1220;
         color: white;
         font-family: Arial, sans-serif;
         display: flex;
@@ -53,6 +58,8 @@
       .loader {
         font-size: 1.2rem;
         opacity: 0.7;
+        z-index: 1;
+        position: relative;
       }
       .emoji {
         font-size: 2rem;
@@ -63,9 +70,81 @@
         0%, 100% { transform: translateY(0); }
         50% { transform: translateY(-10px); }
       }
+
+      /* Background floating fruits animation */
+      .background-fruits {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: -1;
+        overflow: hidden;
+      }
+
+      .background-fruits .fruit {
+        position: absolute;
+        font-size: 3rem;
+        animation: floatFruit 15s linear infinite;
+        opacity: 0.1;
+        filter: blur(1px);
+      }
+
+      @keyframes floatFruit {
+        0% {
+          transform: translateY(100vh) rotate(0deg);
+        }
+        100% {
+          transform: translateY(-100vh) rotate(360deg);
+        }
+      }
+
+      .background-fruits .fruit:nth-child(1) {
+        left: 10%;
+        animation-delay: 0s;
+      }
+      .background-fruits .fruit:nth-child(2) {
+        left: 25%;
+        animation-delay: -2s;
+      }
+      .background-fruits .fruit:nth-child(3) {
+        left: 40%;
+        animation-delay: -4s;
+      }
+      .background-fruits .fruit:nth-child(4) {
+        left: 55%;
+        animation-delay: -6s;
+      }
+      .background-fruits .fruit:nth-child(5) {
+        left: 70%;
+        animation-delay: -8s;
+      }
+      .background-fruits .fruit:nth-child(6) {
+        left: 85%;
+        animation-delay: -10s;
+      }
+      .background-fruits .fruit:nth-child(7) {
+        left: 95%;
+        animation-delay: -12s;
+      }
+      .background-fruits .fruit:nth-child(8) {
+        left: 15%;
+        animation-delay: -14s;
+      }
     </style>
   </head>
   <body>
+    <div class="background-fruits">
+      <div class="fruit">🍎</div>
+      <div class="fruit">🍊</div>
+      <div class="fruit">🍋</div>
+      <div class="fruit">🍉</div>
+      <div class="fruit">🍇</div>
+      <div class="fruit">🍓</div>
+      <div class="fruit">🍑</div>
+      <div class="fruit">🍍</div>
+    </div>
     <div class="loader">
       <div class="emoji">🍉</div>
       Redirecting to Fruit Ninja...
