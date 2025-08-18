@@ -137,76 +137,6 @@ The comprehensive health dashboard (`/health.html`) provides real-time monitorin
 - **Performance Monitoring**: Server response times and connection status
 - **Auto-refresh**: Updates every 5 seconds for real-time insights
 
-## 🔌 API Endpoints
-
-### REST API
-\`\`\`bash
-GET /health
-# Returns comprehensive server status:
-{
-  "status": "ok",
-  "uptime": "5m 30s", 
-  "memory": { "rss": "45MB", "heapUsed": "32MB" },
-  "game": {
-    "gameRooms": { "totalRooms": 3, "activeGames": 1 },
-    "gameStatus": "running"
-  }
-}
-\`\`\`
-
-### WebSocket Events
-\`\`\`javascript
-// Room Management
-socket.emit('create_room', { username })
-socket.emit('join_room', { username, roomCode })
-socket.emit('start_game')
-
-// Game Actions  
-socket.emit('slice', { fruitId, roomCode })
-
-// Real-time Updates
-socket.on('matrix:update', (data))
-socket.on('leaderboard:update', (data))
-socket.on('game:end', (data))
-\`\`\`
-
-## Development
-
-### Running in Development
-\`\`\`bash
-# Backend (with hot reload)
-cd backend
-npm run start:dev
-
-# Frontend (with live reload)
-cd frontend
-npm run dev
-\`\`\`
-
-### Building for Production
-\`\`\`bash
-# Backend
-cd backend
-npm run build
-npm run start:prod
-
-# Frontend
-cd frontend
-npm run build
-\`\`\`
-
-## Deployment
-
-### Environment Variables
-\`\`\`bash
-# Backend
-PORT=3000
-NODE_ENV=production
-
-# Frontend
-BACKEND_URL=wss://your-backend-url
-\`\`\`
-
 ## Contributing
 
 1. Fork the repository
@@ -214,7 +144,6 @@ BACKEND_URL=wss://your-backend-url
 3. Commit changes (\`git commit -m 'Add amazing feature'\`)
 4. Push to branch (\`git push origin feature/amazing-feature\`)
 5. Open Pull Request
-
 
 ### Planned Features
 - [ ] **Audio System**: Sound effects, background music, and audio feedback
