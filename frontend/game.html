@@ -1,43 +1,61 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
     <!-- Primary Meta Tags -->
     <title>Fruit Ninja - Game Room</title>
-    <meta name="title" content="Fruit Ninja - Multiplayer Game">
-    <meta name="description" content="Play Fruit Ninja online with friends! Create or join rooms, slice fruits, and compete for the highest score in this multiplayer web game.">
-    
+    <meta name="title" content="Fruit Ninja - Multiplayer Game" />
+    <meta
+      name="description"
+      content="Play Fruit Ninja online with friends! Create or join rooms, slice fruits, and compete for the highest score in this multiplayer web game."
+    />
+
     <!-- Open Graph / Facebook -->
-    <meta property="og:type" content="website">
-    <meta property="og:url" content="https://fruitninja.mberrishdev.me/">
-    <meta property="og:title" content="Fruit Ninja - Multiplayer Game">
-    <meta property="og:description" content="Play Fruit Ninja online with friends! Create or join rooms, slice fruits, and compete for the highest score in this multiplayer web game.">
-    <meta property="og:image" content="https://fruitninja.mberrishdev.me/assets/preview.png">
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://fruitninja.mberrishdev.me/" />
+    <meta property="og:title" content="Fruit Ninja - Multiplayer Game" />
+    <meta
+      property="og:description"
+      content="Play Fruit Ninja online with friends! Create or join rooms, slice fruits, and compete for the highest score in this multiplayer web game."
+    />
+    <meta
+      property="og:image"
+      content="https://fruitninja.mberrishdev.me/assets/preview.png"
+    />
 
     <!-- Twitter -->
-    <meta property="twitter:card" content="summary_large_image">
-    <meta property="twitter:url" content="https://fruitninja.mberrishdev.me/">
-    <meta property="twitter:title" content="Fruit Ninja - Multiplayer Game">
-    <meta property="twitter:description" content="Play Fruit Ninja online with friends! Create or join rooms, slice fruits, and compete for the highest score in this multiplayer web game.">
-    <meta property="twitter:image" content="https://fruitninja.mberrishdev.me/assets/preview.png">
+    <meta property="twitter:card" content="summary_large_image" />
+    <meta property="twitter:url" content="https://fruitninja.mberrishdev.me/" />
+    <meta property="twitter:title" content="Fruit Ninja - Multiplayer Game" />
+    <meta
+      property="twitter:description"
+      content="Play Fruit Ninja online with friends! Create or join rooms, slice fruits, and compete for the highest score in this multiplayer web game."
+    />
+    <meta
+      property="twitter:image"
+      content="https://fruitninja.mberrishdev.me/assets/preview.png"
+    />
 
     <!-- Additional Meta Tags -->
-    <meta name="theme-color" content="#1a1a2e">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    
+    <meta name="theme-color" content="#1a1a2e" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+
     <!-- Favicon -->
-    <link rel="icon" type="image/png" href="./assets/favicon.png">
-    <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
+    <link rel="icon" type="image/png" href="./assets/favicon.png" />
+    <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
 
     <!-- Preconnect to CDN -->
-    <link rel="preconnect" href="https://cdnjs.cloudflare.com">
-    
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" />
+
     <link rel="stylesheet" href="./src/style.css" />
-    
+
     <style>
       /* Background floating fruits animation */
       .background-fruits {
@@ -100,6 +118,29 @@
         left: 15%;
         animation-delay: -14s;
       }
+
+      .icon-btn {
+        display: inline-grid;
+        place-items: center;
+        width: 42px;
+        height: 42px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: #14182a;
+        color: #ffd21f;
+        cursor: pointer;
+        transition: transform 0.12s ease, border-color 0.12s ease,
+          background 0.12s ease;
+        margin-left: 10px;
+      }
+      .icon-btn:hover {
+        transform: translateY(-1px);
+        border-color: rgba(255, 255, 255, 0.28);
+      }
+      .icon-btn:active {
+        transform: translateY(0);
+        background: #0f1324;
+      }
     </style>
   </head>
   <body>
@@ -116,14 +157,35 @@
     <div id="gamePage" class="page active">
       <!-- Waiting Room UI -->
       <div id="waitingRoom">
-        <div id="roomInfo">Room Code: <span id="roomCode"></span></div>
+        <div id="roomInfo">
+          <div>Room Code: <span id="roomCode"></span></div>
+          <button id="shareRoomBtn" class="icon-btn" title="Share room code">
+            <svg
+              fill="currentColor"
+              width="22"
+              height="22"
+              viewBox="0 0 50 50"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M30.3 13.7L25 8.4l-5.3 5.3-1.4-1.4L25 5.6l6.7 6.7z"
+              ></path>
+              <path d="M24 7h2v21h-2z"></path>
+              <path
+                d="M35 40H15c-1.7 0-3-1.3-3-3V19c0-1.7 1.3-3 3-3h7v2h-7c-.6 0-1 .4-1 1v18c0 .6.4 1 1 1h20c.6 0 1-.4 1-1V19c0-.6-.4-1-1-1h-7v-2h7c1.7 0 3 1.3 3 3v18c0 1.7-1.3 3-3 3z"
+              ></path>
+            </svg>
+          </button>
+        </div>
         <div id="playerList" class="player-list"></div>
         <button id="startGameBtn" class="btn">Start Game</button>
       </div>
 
       <!-- Game UI -->
       <div id="gameUI">
-        <div id="connectionStatus" class="disconnected" style="display: none;">Disconnected</div>
+        <div id="connectionStatus" class="disconnected" style="display: none">
+          Disconnected
+        </div>
         <div id="stats">
           <div>Time Left: <span id="timeLeft">2:00</span></div>
           <div>Score: <span id="score">0</span></div>
@@ -142,9 +204,46 @@
     <script type="module" src="./src/socket.js"></script>
     <script type="module" src="./src/game.js"></script>
 
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        const shareRoomBtn = document.getElementById("shareRoomBtn");
+        if (shareRoomBtn) {
+          shareRoomBtn.addEventListener("click", () => {
+            const roomCode = document.getElementById("roomCode").textContent;
+            if (roomCode) {
+              const url = new URL("landing.html", window.location.href);
+              url.searchParams.set("roomCode", roomCode);
+              const shareUrl = url.href;
+              navigator.clipboard.writeText(shareUrl).catch((err) => {
+                console.error("Failed to copy: ", err);
+                alert("Failed to copy room link.");
+              });
+            }
+          });
+        }
+      });
+    </script>
+
     <!-- Footer -->
-    <footer style="position: fixed; bottom: 10px; left: 0; right: 0; text-align: center; font-size: 0.9rem; opacity: 0.7; pointer-events: none;">
-      Built with <span style="color: #ff4d4d;">❤️</span> by <a href="https://github.com/mberrishdev" target="_blank" style="color: inherit; text-decoration: none; pointer-events: auto;">mberrishdev</a>
+    <footer
+      style="
+        position: fixed;
+        bottom: 10px;
+        left: 0;
+        right: 0;
+        text-align: center;
+        font-size: 0.9rem;
+        opacity: 0.7;
+        pointer-events: none;
+      "
+    >
+      Built with <span style="color: #ff4d4d">❤️</span> by
+      <a
+        href="https://github.com/mberrishdev"
+        target="_blank"
+        style="color: inherit; text-decoration: none; pointer-events: auto"
+        >mberrishdev</a
+      >
     </footer>
   </body>
 </html>

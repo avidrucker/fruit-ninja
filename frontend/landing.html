@@ -724,8 +724,18 @@
           e.target.value = e.target.value.toUpperCase();
         });
 
-        // Focus username input on load
-        usernameInput.focus();
+        // Check for room code in URL to auto-fill join form
+        const urlParams = new URLSearchParams(window.location.search);
+        const roomCodeFromUrl = urlParams.get('roomCode');
+        if (roomCodeFromUrl) {
+          setMode('join');
+          roomCodeInput.value = roomCodeFromUrl.toUpperCase();
+          validate();
+          usernameInput.focus();
+        } else {
+          // Focus username input on load
+          usernameInput.focus();
+        }
       });
     </script>
 
