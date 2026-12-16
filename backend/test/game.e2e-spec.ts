@@ -72,7 +72,7 @@ describe('Game server (integration)', () => {
     expect(names(carol.seat.players)).toEqual(['alice*', 'bob', 'carol']);
 
     const health = await request(app.getHttpServer()).get('/health').expect(200);
-    const room = health.body.game.gameRooms.rooms[alice.seat.roomCode];
+    const [room] = health.body.game.gameRooms.rooms;
     expect(names(room.players)).toEqual(['alice*', 'bob', 'carol']);
     expect(bob.seat.playerId).not.toBe(alice.seat.playerId);
   });

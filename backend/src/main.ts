@@ -1,5 +1,6 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { FRONTEND_ORIGINS } from './config';
 
 async function bootstrap() {
   const PORT = process.env.PORT ?? 3000;
@@ -7,13 +8,7 @@ async function bootstrap() {
   
   // Enable CORS
   app.enableCors({
-    origin: [
-      'https://fruitninja.mberrishdev.me',
-      'http://localhost:3000',  // For local development
-      'http://localhost:5500',  // For local development
-      'http://localhost:3050',  // The local frontend (frontend/server.js)
-      'http://127.0.0.1:3050',
-    ],
+    origin: FRONTEND_ORIGINS,
     methods: ['GET', 'POST'],
     allowedHeaders: ['Content-Type'],
     credentials: true,

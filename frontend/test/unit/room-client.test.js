@@ -2,29 +2,8 @@ import { jest } from "@jest/globals";
 
 // Restore real timers even when a fake-timer test fails, so one failure cannot spill into the next test.
 afterEach(() => jest.useRealTimers());
+import { fakeSocket } from "../support/fakes.js";
 import { UNREACHABLE, enterRoom, formIsComplete, roomCommand, stayInRoom } from "../../src/lib/room-client.js";
-
-/** A socket.io client stand-in: records emits and lets the test answer or stay silent. */
-function fakeSocket({ connected = true, answer } = {}) {
-  const handlers = new Map();
-  const sent = [];
-  const socket = {
-    connected,
-    on: (ev, fn) => handlers.set(ev, [...(handlers.get(ev) ?? []), fn]),
-    off: (ev, fn) => handlers.set(ev, (handlers.get(ev) ?? []).filter((h) => h !== fn)),
-    fire: (ev, ...args) => (handlers.get(ev) ?? []).forEach((fn) => fn(...args)),
-    timeout: (ms) => ({
-      emit: (event, ...args) => {
-        const cb = args.pop();
-        const payload = args[0];
-        sent.push({ event, payload, ms });
-        if (answer) queueMicrotask(() => cb(null, answer(event, payload)));
-        else setTimeout(() => cb(new Error("timeout")), ms);
-      },
-    }),
-  };
-  return { socket, sent };
-}
 
 const seat = { success: true, roomCode: "ABC123", playerId: "p1", rejoinToken: "t1", players: [], isGameStarted: false };
 const saved = { roomCode: "ABC123", playerId: "p1", rejoinToken: "t1", username: "alice" };

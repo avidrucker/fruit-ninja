@@ -80,7 +80,7 @@ afterAll(async () => {
 /** A player in their own browser context (own sessionStorage), with errors collected. */
 async function player() {
   const context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
-  await context.addInitScript((url) => (window.FRUIT_NINJA_BACKEND = url), backendUrl);
+  await context.addInitScript((url) => (globalThis.FRUIT_NINJA_BACKEND = url), backendUrl);
   await context.route("**/*", (route) => {
     const url = new URL(route.request().url());
     const cdn = Object.entries(CDN).find(([name]) => url.hostname === "cdnjs.cloudflare.com" && url.pathname.endsWith(name));

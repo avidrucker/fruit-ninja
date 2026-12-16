@@ -12,7 +12,7 @@ const MAX_REMEMBERED = 10;
 
 /** @param {unknown} s @returns {s is SavedSeat} */
 const isSeat = (s) =>
-  !!s && typeof s === "object" &&
+  Boolean(s) && typeof s === "object" &&
   ["roomCode", "playerId", "rejoinToken", "username"].every(
     (k) => typeof (/** @type {Record<string, unknown>} */ (s))[k] === "string",
   );

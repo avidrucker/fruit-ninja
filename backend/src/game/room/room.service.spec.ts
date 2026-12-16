@@ -70,6 +70,13 @@ describe('RoomService', () => {
       expect(names(seat.players)).toEqual(['alice*', 'bob']);
     });
 
+    it('a connection that creates a second room gives up its first seat', () => {
+      const first = rooms.createRoom('s', 'alice');
+      const second = rooms.createRoom('s', 'alice');
+      expect(rooms.hasRoom(first.roomCode)).toBe(false);
+      expect(rooms.hasRoom(second.roomCode)).toBe(true);
+    });
+
     it('never hands out another player’s rejoin token', () => {
       const alice = rooms.createRoom('a', 'alice');
       const bob = join('b', alice.roomCode, 'bob');
@@ -243,12 +250,6 @@ describe('RoomService', () => {
       expect(rooms.hasRoom(alice.roomCode)).toBe(false);
     });
 
-    it('a connection that creates a second room gives up its first seat', () => {
-      const first = rooms.createRoom('s', 'alice');
-      const second = rooms.createRoom('s', 'alice');
-      expect(rooms.hasRoom(first.roomCode)).toBe(false);
-      expect(rooms.hasRoom(second.roomCode)).toBe(true);
-    });
   });
 
   describe('games', () => {

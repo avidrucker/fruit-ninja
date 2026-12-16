@@ -208,22 +208,24 @@ export class RoomService implements OnModuleDestroy {
     return room ? this.views(room) : [];
   }
 
+  /**
+   * For /health. Room codes are left out on purpose: a code is all it takes to join a room, and
+   * anyone who can reach /health can read it. Player ids and tokens are left out too.
+   */
   getGameRooms() {
-    const rooms: Record<string, object> = {};
-    for (const room of this.rooms.values()) {
-      rooms[room.code] = {
-        code: room.code,
-        isGameStarted: room.isGameStarted,
-        gameEndTime: room.endTime,
-        players: this.views(room).map((p) => ({
-          ...p,
-          connected: room.players.get(p.id)?.socketId !== null,
-        })),
-      };
-    }
+    const rooms = [...this.rooms.values()].map((room) => ({
+      isGameStarted: room.isGameStarted,
+      gameEndTime: room.endTime,
+      players: this.views(room).map(({ username, isOwner, score, id }) => ({
+        username,
+        isOwner,
+        score,
+        connected: room.players.get(id)?.socketId !== null,
+      })),
+    }));
     return {
-      totalRooms: this.rooms.size,
-      activeGames: [...this.rooms.values()].filter((r) => r.isGameStarted).length,
+      totalRooms: rooms.length,
+      activeGames: rooms.filter((r) => r.isGameStarted).length,
       rooms,
     };
   }

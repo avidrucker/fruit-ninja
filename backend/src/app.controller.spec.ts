@@ -14,11 +14,17 @@ describe('AppController', () => {
     expect(controller.getHello()).toBe('Hello World!');
   });
 
-  it('reports rooms on /health without leaking rejoin tokens', () => {
+  it('reports rooms on /health without anything that lets a reader join or take a seat', () => {
     const seat = rooms.createRoom('s', 'alice');
     const health = controller.getHealth();
     expect(health.status).toBe('ok');
     expect(health.game.gameRooms.totalRooms).toBe(1);
-    expect(JSON.stringify(health)).not.toContain(seat.rejoinToken);
+    expect(health.game.gameRooms.rooms[0].players).toEqual([
+      { username: 'alice', isOwner: true, score: 0, connected: true },
+    ]);
+    const text = JSON.stringify(health);
+    expect(text).not.toContain(seat.rejoinToken);
+    expect(text).not.toContain(seat.roomCode);
+    expect(text).not.toContain(seat.playerId);
   });
 });

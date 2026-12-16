@@ -244,11 +244,11 @@
         return `<div class="stat"><span>${escapeHtml(label)}</span><span>${escapeHtml(value)}</span></div>`;
       }
 
-      function formatRoomCard(roomCode, roomData) {
+      function formatRoomCard(roomNumber, roomData) {
         return `
                 <div class="room-card">
                     <div class="room-header">
-                        <strong>Room: ${escapeHtml(roomCode)}</strong>
+                        <strong>Room ${roomNumber}</strong>
                         <span>${roomData.players.length} players</span>
                     </div>
                     <div class="stat">
@@ -335,8 +335,8 @@
                 `;
 
           // Room Stats
-          const roomsHtml = Object.entries(data.game.gameRooms.rooms)
-            .map(([roomCode, roomData]) => formatRoomCard(roomCode, roomData))
+          const roomsHtml = data.game.gameRooms.rooms
+            .map((roomData, i) => formatRoomCard(i + 1, roomData))
             .join("");
 
           document.getElementById("roomStats").innerHTML =

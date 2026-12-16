@@ -7,6 +7,7 @@ import {
 } from '@nestjs/websockets';
 import { Subscription } from 'rxjs';
 import { Server, Socket } from 'socket.io';
+import { FRONTEND_ORIGINS } from '../../config';
 import { GameEventsService } from '../../game/events/game-events.service';
 import { FruitWorkerService } from '../../game/fruit-worker/fruit-worker.service';
 import { RoomService } from '../../game/room/room.service';
@@ -30,7 +31,7 @@ export type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
  * Translates socket messages into RoomService calls and sends the results out. Handlers return
  * their ack value; Nest passes it to the client's callback.
  */
-@WebSocketGateway({ cors: { origin: ['http://localhost:3050', 'http://127.0.0.1:3050'] } })
+@WebSocketGateway({ cors: { origin: FRONTEND_ORIGINS } })
 export class GameGateway implements OnGatewayDisconnect, OnModuleInit, OnModuleDestroy {
   @WebSocketServer()
   server!: GameServer;

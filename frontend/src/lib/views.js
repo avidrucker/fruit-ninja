@@ -45,7 +45,7 @@ export function podiumHtml(leaderboard) {
 }
 
 /** What the owner sees at the end of a game: play again, or close the room. */
-export const OWNER_BUTTONS =
+const OWNER_BUTTONS =
   '<button class="btn restart-btn">Start New Game</button> <button class="btn secondary-btn close-room-btn">Close room</button>';
 const WAITING_NOTE = '<p class="waiting-note">Waiting for the owner to start a new game…</p>';
 
