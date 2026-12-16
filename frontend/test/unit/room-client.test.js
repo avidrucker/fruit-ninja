@@ -1,4 +1,7 @@
 import { jest } from "@jest/globals";
+
+// Restore real timers even when a fake-timer test fails, so one failure cannot spill into the next test.
+afterEach(() => jest.useRealTimers());
 import { UNREACHABLE, enterRoom, formIsComplete, roomCommand, stayInRoom } from "../../src/lib/room-client.js";
 
 /** A socket.io client stand-in: records emits and lets the test answer or stay silent. */
@@ -45,7 +48,6 @@ describe("enterRoom", () => {
     const result = enterRoom(socket, { mode: "create", username: "alice" }, 100);
     jest.advanceTimersByTime(100);
     await expect(result).resolves.toEqual({ success: false, error: UNREACHABLE });
-    jest.useRealTimers();
   });
 
   test("passes the server's refusal through", async () => {
@@ -69,7 +71,6 @@ describe("roomCommand", () => {
     const result = roomCommand(socket, "leave_room", 100);
     jest.advanceTimersByTime(100);
     await expect(result).resolves.toEqual({ success: false, error: UNREACHABLE });
-    jest.useRealTimers();
   });
 });
 
