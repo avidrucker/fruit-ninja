@@ -1,0 +1,19 @@
+claim: a player with their rejoin token can come back mid-game
+arm: control
+suite: backend-unit
+break: newcomers (no or unknown token) are admitted mid-game too
+kill: RoomService moving from the landing page to the game page (the reported join bug) lets a player with a token back in mid-game, but no newcomers
+kill: RoomService leaving Leave removes the player at once and hands ownership on
+
+diff --git a/backend/src/game/room/room.service.ts b/backend/src/game/room/room.service.ts
+index 691d01f..7a69e82 100644
+--- a/backend/src/game/room/room.service.ts
++++ b/backend/src/game/room/room.service.ts
+@@ -120,7 +120,6 @@ export class RoomService implements OnModuleDestroy {
+       };
+     }
+ 
+-    if (room.isGameStarted) return fail('game-in-progress', GAME_IN_PROGRESS);
+     this.vacate(socketId);
+     const player = this.newPlayer(socketId, username);
+     room.players.set(player.id, player);

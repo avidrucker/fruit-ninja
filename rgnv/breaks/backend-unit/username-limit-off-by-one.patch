@@ -1,0 +1,19 @@
+claim: a name of exactly 20 characters is accepted
+arm: prove
+suite: backend-unit
+break: the length check uses >= instead of >
+kill: parseUsername accepts exactly the maximum length, counting emoji as one character
+
+diff --git a/backend/src/game/validation.ts b/backend/src/game/validation.ts
+index e0d7c9b..64d11af 100644
+--- a/backend/src/game/validation.ts
++++ b/backend/src/game/validation.ts
+@@ -21,7 +21,7 @@ export function parseUsername(raw: unknown): Parsed<string> {
+   if (typeof raw !== 'string') return NO_NAME;
+   const name = raw.replace(CONTROL_CHARS, '').trim().replace(/\s+/g, ' ');
+   if (name.length === 0) return NO_NAME;
+-  if ([...name].length > USERNAME_MAX)
++  if ([...name].length >= USERNAME_MAX)
+     return { ok: false, code: 'invalid-name', error: `Names can be at most ${USERNAME_MAX} characters` };
+   return { ok: true, value: name };
+ }
