@@ -171,7 +171,11 @@ apply(probe);
 const probeRun = runSuite(probe.suite);
 apply(probe, true);
 const probeResult = classify(probeRun, { ...probe, kill: ["__deliberately wrong prediction__"], message: [] });
-if (probeResult === "killed exact" || treeState() !== startTree) {
+if (treeState() !== startTree) {
+  say(`invalid:tree-dirty after the self-check:\n${treeState()}`);
+  process.exit(2);
+}
+if (probeResult === "killed exact") {
   say(`invalid:guard-probe-undetected (${probeResult})`);
   process.exit(2);
 }
