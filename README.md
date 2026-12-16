@@ -202,11 +202,25 @@ cd backend  && pnpm install --ignore-scripts && pnpm run build && node dist/main
 cd frontend && pnpm install --ignore-scripts && node server.js                     # 127.0.0.1:3050
 ```
 
+`./check.sh` runs every check below except the slow ones; add `--browser` for the browser test and
+`--rgnv` for a quick RGNV pass.
+
 | Command | Where | What it checks |
 |---|---|---|
 | `pnpm run typecheck` | backend | strict TypeScript, including the shared socket contract `src/shared/protocol.ts` |
-| `pnpm test` | backend | unit tests: validation, fruit physics, fruit loop, rooms and seats, gateway |
+| `pnpm run lint` / `eslint` | both | ESLint |
+| `pnpm test` | backend | unit tests: validation, fruit physics, fruit loop, rooms and seats, gateway, /health |
 | `pnpm run test:e2e` | backend | the real server on a random port with real socket.io clients |
 | `pnpm run typecheck` | frontend | the plain JS, type-checked through JSDoc against the same contract |
-| `pnpm test` | frontend | unit tests of `src/lib` (escaping, geometry, views, seat storage, room client) |
+| `pnpm test` | frontend | unit tests of `src/lib`: the landing page (`lobby.js`), the game page (`game-state.js`), seats, views, geometry |
 | `pnpm run test:e2e` | frontend | one two-player game in headless Chromium; build the backend first. Uses Playwright's `chrome-headless-shell` (or `HEADLESS_SHELL=/path`) |
+| `pnpm run mutate` | both | Stryker: changes the code thousands of ways and lists changes no test notices (report in `reports/mutation/`) |
+| `node rgnv/run.mjs` | root | RGNV: each patch in `rgnv/breaks/` makes one claimed fact false and names, in advance, the tests that must fail; the run checks they fail exactly so, then restores the code. Needs a committed tree; the browser suite takes ~25 min |
+
+### How the frontend is laid out
+
+The pages (`landing.js`, `game.js`, `renderer.js`) only read and write the DOM. Every decision lives in
+`src/lib` as plain functions: `lobby.js` (create, join, rejoin, forget), `game-state.js` (the game page's
+phases, what each shows, and the side effects of each change), `session.js` (seats per tab and per
+browser). Refusals from the server carry a `code` (`protocol.ts` `RefusalCode`); clients decide on the
+code, never on the message text.
