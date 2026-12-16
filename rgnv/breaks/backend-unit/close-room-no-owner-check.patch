@@ -1,0 +1,19 @@
+claim: only the owner can close a room
+arm: control
+suite: backend-unit
+break: anyone in the room may close it
+kill: RoomService closing rooms only the owner can close; everyone is told why and the room is gone
+kill: GameGateway close_room tells the room why and empties the socket.io room
+
+diff --git a/backend/src/game/room/room.service.ts b/backend/src/game/room/room.service.ts
+index eea1701..4b6adcb 100644
+--- a/backend/src/game/room/room.service.ts
++++ b/backend/src/game/room/room.service.ts
+@@ -156,7 +156,6 @@ export class RoomService implements OnModuleDestroy {
+     const seat = this.seats.get(socketId);
+     const room = seat && this.rooms.get(seat.roomCode);
+     if (!seat || !room) return fail('You are not in a room');
+-    if (room.ownerId !== seat.playerId) return fail('Only the room owner can close the room');
+     this.close(room, 'The owner closed the room');
+     return { ok: true, value: { roomCode: room.code } };
+   }

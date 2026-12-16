@@ -1,0 +1,28 @@
+claim: a lobby idle for 30 minutes is closed
+arm: control
+suite: backend-unit
+break: starting a game leaves the idle timer running and the timer ignores running games
+kill: RoomService closing rooms never closes a room mid-game, and restarts the idle clock after each game and each join
+
+diff --git a/backend/src/game/room/room.service.ts b/backend/src/game/room/room.service.ts
+index eea1701..bcd4211 100644
+--- a/backend/src/game/room/room.service.ts
++++ b/backend/src/game/room/room.service.ts
+@@ -170,8 +170,6 @@ export class RoomService implements OnModuleDestroy {
+ 
+     room.players.forEach((p) => (p.score = 0));
+     room.isGameStarted = true;
+-    clearTimeout(room.idleTimer);
+-    room.idleTimer = undefined;
+     room.endTime = Date.now() + GAME_DURATION_MS;
+     room.gameTimer = setTimeout(() => this.endGame(room.code), GAME_DURATION_MS);
+     this.fruitWorker.startGameForRoom(room.code);
+@@ -263,7 +261,7 @@ export class RoomService implements OnModuleDestroy {
+   private armIdleTimer(room: Room): void {
+     clearTimeout(room.idleTimer);
+     room.idleTimer = setTimeout(() => {
+-      if (this.rooms.get(room.code) === room && !room.isGameStarted)
++      if (this.rooms.get(room.code) === room)
+         this.close(room, IDLE_CLOSE_REASON);
+     }, LOBBY_IDLE_MS);
+   }

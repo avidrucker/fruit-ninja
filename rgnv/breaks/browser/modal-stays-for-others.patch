@@ -1,0 +1,19 @@
+claim: a new game closes the game-over screen for every player
+arm: prove
+suite: browser
+break: enterGame no longer removes the game-over modal
+kill: two players: create, join, refresh, step away and rejoin, play twice, leave, close
+expect-message: .game-over-modal").count(), 0
+
+diff --git a/frontend/src/game.js b/frontend/src/game.js
+index 5a6cbbd..d2c6240 100644
+--- a/frontend/src/game.js
++++ b/frontend/src/game.js
+@@ -68,7 +68,6 @@ document.addEventListener("DOMContentLoaded", () => {
+   };
+ 
+   const enterGame = (/** @type {number} */ end) => {
+-    document.querySelector(".game-over-modal")?.remove();
+     $("waitingRoom").style.display = "none";
+     $("gameUI").style.display = "block";
+     endTime = end;

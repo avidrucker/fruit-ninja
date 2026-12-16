@@ -1,0 +1,20 @@
+claim: a lobby idle for 30 minutes is closed
+arm: prove
+suite: backend-unit
+break: the idle timer fires but closes nothing
+kill: RoomService closing rooms closes a lobby left idle for 30 minutes, even with players connected
+kill: RoomService closing rooms never closes a room mid-game, and restarts the idle clock after each game and each join
+
+diff --git a/backend/src/game/room/room.service.ts b/backend/src/game/room/room.service.ts
+index eea1701..352106a 100644
+--- a/backend/src/game/room/room.service.ts
++++ b/backend/src/game/room/room.service.ts
+@@ -264,7 +264,7 @@ export class RoomService implements OnModuleDestroy {
+     clearTimeout(room.idleTimer);
+     room.idleTimer = setTimeout(() => {
+       if (this.rooms.get(room.code) === room && !room.isGameStarted)
+-        this.close(room, IDLE_CLOSE_REASON);
++        void IDLE_CLOSE_REASON;
+     }, LOBBY_IDLE_MS);
+   }
+ 

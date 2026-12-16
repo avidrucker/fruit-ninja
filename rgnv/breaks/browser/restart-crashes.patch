@@ -1,0 +1,20 @@
+claim: a room can play a second game on the same page
+arm: prove
+suite: browser
+break: renderer.stop() drops its resize method, so the next start throws
+kill: two players: create, join, refresh, step away and rejoin, play twice, leave, close
+expect-message: this.resize is not a function
+
+diff --git a/frontend/src/renderer.js b/frontend/src/renderer.js
+index de5b9f0..06fd27f 100644
+--- a/frontend/src/renderer.js
++++ b/frontend/src/renderer.js
+@@ -89,6 +89,8 @@ export default class FruitNinjaRenderer {
+     this.particles = [];
+     this.lastPoint = null;
+     this.sentSlices.clear();
++    // @ts-ignore
++    this.resize = null;
+   }
+ 
+   /** @param {FruitView[]} fruits */

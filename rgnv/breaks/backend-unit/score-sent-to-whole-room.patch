@@ -1,0 +1,19 @@
+claim: a slice's score goes to the slicer alone
+arm: prove
+suite: backend-unit
+break: score:update is broadcast to the room (the original bug)
+kill: GameGateway slice sends the score to the slicer alone and the leaderboard to the room
+
+diff --git a/backend/src/gateway/game/game.gateway.ts b/backend/src/gateway/game/game.gateway.ts
+index 6382c26..c42e2eb 100644
+--- a/backend/src/gateway/game/game.gateway.ts
++++ b/backend/src/gateway/game/game.gateway.ts
+@@ -142,7 +142,7 @@ export class GameGateway implements OnGatewayDisconnect, OnModuleInit, OnModuleD
+     if (gained <= 0) return;
+     const scored = this.roomService.addScore(client.id, gained);
+     if (!scored) return;
+-    client.emit('score:update', { playerId: scored.playerId, gained, total: scored.total });
++    this.server.to(roomCode).emit('score:update', { playerId: scored.playerId, gained, total: scored.total });
+     this.server.to(roomCode).emit('leaderboard:update', { leaderboard: scored.leaderboard });
+   }
+ 

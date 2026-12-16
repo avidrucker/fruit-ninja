@@ -1,0 +1,17 @@
+claim: names are HTML-escaped, quotes included
+arm: prove
+suite: frontend-unit
+break: the apostrophe is left unescaped
+kill: escapeHtml neutralises every HTML-significant character
+
+diff --git a/frontend/src/lib/escape.js b/frontend/src/lib/escape.js
+index 875476e..98835f2 100644
+--- a/frontend/src/lib/escape.js
++++ b/frontend/src/lib/escape.js
+@@ -4,5 +4,5 @@ const ENTITIES = /** @type {const} */ ({ "&": "&amp;", "<": "&lt;", ">": "&gt;",
+ /** Makes any value safe to put inside HTML text or a quoted attribute. */
+ /** @param {unknown} value */
+ export function escapeHtml(value) {
+-  return String(value).replace(/[&<>"']/g, (c) => ENTITIES[/** @type {keyof typeof ENTITIES} */ (c)]);
++  return String(value).replace(/[&<>"]/g, (c) => ENTITIES[/** @type {keyof typeof ENTITIES} */ (c)]);
+ }

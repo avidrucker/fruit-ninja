@@ -1,0 +1,20 @@
+claim: a player who disconnects mid-game keeps the seat until the round ends
+arm: prove
+suite: backend-unit
+break: disconnect starts the 5 s grace period even while a game is running
+kill: RoomService leaving keeps an absent player’s seat for the rest of the game, then deletes the empty room
+kill: RoomService leaving lets a player who stepped away mid-game come back any time before the round ends
+
+diff --git a/backend/src/game/room/room.service.ts b/backend/src/game/room/room.service.ts
+index eea1701..94c571f 100644
+--- a/backend/src/game/room/room.service.ts
++++ b/backend/src/game/room/room.service.ts
+@@ -140,7 +140,7 @@ export class RoomService implements OnModuleDestroy {
+     const player = room?.players.get(seat.playerId);
+     if (!room || !player || player.socketId !== socketId) return;
+     player.socketId = null;
+-    if (!room.isGameStarted) this.startGrace(room.code, player);
++    this.startGrace(room.code, player);
+   }
+ 
+   /** The player chose to leave: gone at once, wherever the room is. */

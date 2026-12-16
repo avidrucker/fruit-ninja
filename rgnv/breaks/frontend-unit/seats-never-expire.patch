@@ -1,0 +1,20 @@
+claim: remembered seats are dropped after a day
+arm: prove
+suite: frontend-unit
+break: the age check is removed
+kill: seatStore forgets seats after a day
+
+diff --git a/frontend/src/lib/session.js b/frontend/src/lib/session.js
+index cccb6db..d6dc599 100644
+--- a/frontend/src/lib/session.js
++++ b/frontend/src/lib/session.js
+@@ -43,8 +43,7 @@ export function seatStore(tab, browser, now = Date.now) {
+     return Array.isArray(list)
+       ? list.filter(
+           /** @returns {s is RememberedSeat} */
+-          (s) => isSeat(s) && typeof (/** @type {RememberedSeat} */ (s)).savedAt === "number" &&
+-            now() - (/** @type {RememberedSeat} */ (s)).savedAt < REMEMBER_MS,
++          (s) => isSeat(s) && typeof (/** @type {RememberedSeat} */ (s)).savedAt === "number",
+         )
+       : [];
+   };

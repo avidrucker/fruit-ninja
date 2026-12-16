@@ -1,0 +1,18 @@
+claim: a new player joining the lobby restarts its idle clock
+arm: prove
+suite: backend-unit
+break: joinRoom no longer re-arms the idle timer for a newcomer
+kill: RoomService closing rooms never closes a room mid-game, and restarts the idle clock after each game and each join
+
+diff --git a/backend/src/game/room/room.service.ts b/backend/src/game/room/room.service.ts
+index eea1701..68a6b20 100644
+--- a/backend/src/game/room/room.service.ts
++++ b/backend/src/game/room/room.service.ts
+@@ -124,7 +124,6 @@ export class RoomService implements OnModuleDestroy {
+     const player = this.newPlayer(socketId, username);
+     room.players.set(player.id, player);
+     this.seats.set(socketId, { roomCode, playerId: player.id });
+-    this.armIdleTimer(room);
+     return { ok: true, value: { ...this.seatOf(room, player), isNewPlayer: true } };
+   }
+ 

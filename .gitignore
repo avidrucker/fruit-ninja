@@ -23,4 +23,4 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-public/config.json
+public/config.jsonrgnv/out/

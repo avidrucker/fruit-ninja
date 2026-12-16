@@ -1,0 +1,21 @@
+claim: a player who disconnects mid-game keeps the seat until the round ends
+arm: control
+suite: backend-unit
+break: disconnect never starts the grace period, so a lobby seat is held forever too
+kill: RoomService leaving removes a player only after the grace period, then announces the new roster
+kill: RoomService leaving hands ownership to a connected player when the owner leaves
+kill: GameGateway a disconnect starts the grace period instead of removing at once
+
+diff --git a/backend/src/game/room/room.service.ts b/backend/src/game/room/room.service.ts
+index eea1701..469b772 100644
+--- a/backend/src/game/room/room.service.ts
++++ b/backend/src/game/room/room.service.ts
+@@ -140,7 +140,7 @@ export class RoomService implements OnModuleDestroy {
+     const player = room?.players.get(seat.playerId);
+     if (!room || !player || player.socketId !== socketId) return;
+     player.socketId = null;
+-    if (!room.isGameStarted) this.startGrace(room.code, player);
++    void room;
+   }
+ 
+   /** The player chose to leave: gone at once, wherever the room is. */

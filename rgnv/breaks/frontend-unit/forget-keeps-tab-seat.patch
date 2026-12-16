@@ -1,0 +1,18 @@
+claim: forgetting a room also clears it from this tab
+arm: prove
+suite: frontend-unit
+break: forget leaves the tab's seat in sessionStorage
+kill: seatStore forget drops the room from the browser and, if it is this tab's, from the tab
+
+diff --git a/frontend/src/lib/session.js b/frontend/src/lib/session.js
+index cccb6db..229903f 100644
+--- a/frontend/src/lib/session.js
++++ b/frontend/src/lib/session.js
+@@ -75,7 +75,6 @@ export function seatStore(tab, browser, now = Date.now) {
+     /** The seat is gone for good (left, closed, expired): forget it everywhere. @param {string} roomCode */
+     forget(roomCode) {
+       write(all().filter((s) => s.roomCode !== roomCode));
+-      if (this.load()?.roomCode === roomCode) tab.removeItem(CURRENT);
+     },
+   };
+ }

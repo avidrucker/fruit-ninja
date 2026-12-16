@@ -1,0 +1,20 @@
+claim: typing the code of a room this browser holds a seat in takes the seat back
+arm: prove
+suite: browser
+break: the join form never sends the remembered token
+kill: two players: create, join, refresh, step away and rejoin, play twice, leave, close
+expect-message: waitForURL
+
+diff --git a/frontend/landing.html b/frontend/landing.html
+index 9e09baa..1afd54e 100644
+--- a/frontend/landing.html
++++ b/frontend/landing.html
+@@ -660,7 +660,7 @@
+             socket,
+             mode === "create"
+               ? { mode: "create", username }
+-              : { mode: "join", username, roomCode, rejoinToken: held?.rejoinToken }
++              : { mode: "join", username, roomCode }
+           );
+           if (res.success) {
+             seats.save(res, held?.username ?? username);

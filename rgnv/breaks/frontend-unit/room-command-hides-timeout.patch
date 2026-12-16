@@ -1,0 +1,19 @@
+claim: Leave and Close report an unreachable server instead of hanging or crashing
+arm: prove
+suite: frontend-unit
+break: a timeout resolves with the missing answer
+kill: roomCommand gives up with a clear message when the server never answers
+
+diff --git a/frontend/src/lib/room-client.js b/frontend/src/lib/room-client.js
+index 06d1ff6..7b310ae 100644
+--- a/frontend/src/lib/room-client.js
++++ b/frontend/src/lib/room-client.js
+@@ -37,7 +37,7 @@ export function enterRoom(socket, request, timeoutMs = 5000) {
+ export function roomCommand(socket, event, timeoutMs = 5000) {
+   return new Promise((resolve) => {
+     socket.timeout(timeoutMs).emit(event, (/** @type {Error | null} */ err, /** @type {import('./protocol.js').PlainAck} */ res) =>
+-      resolve(err ? { success: false, error: UNREACHABLE } : res),
++      resolve(res),
+     );
+   });
+ }
