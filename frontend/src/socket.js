@@ -3,8 +3,8 @@ let socket = null;
 
 export function getSocket() {
   if (!socket) {
-    //socket = io("http://localhost:3000", {
-    socket = io("https://socket.fruitninja.mberrishdev.me", {
+    // Local play: talk to your own backend, never the author's public server.
+    socket = io("http://localhost:3000", {
       transports: ["websocket"],
       upgrade: false,
       secure: false,
