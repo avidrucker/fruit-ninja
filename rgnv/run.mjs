@@ -189,7 +189,7 @@ if (treeState() !== startTree) {
   say(`invalid:tree-dirty after the self-check:\n${treeState()}`);
   process.exit(2);
 }
-if (probeResult === "killed exact") {
+if (probeResult === "killed exact" || !probeRun.valid || probeRun.timeout || probeRun.nonViable) {
   say(`invalid:guard-probe-undetected (${probeResult})`);
   process.exit(2);
 }

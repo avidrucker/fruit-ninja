@@ -7,6 +7,8 @@ import { RoomService } from './game/room/room.service';
 describe('AppController', () => {
   const rooms = new RoomService(new FruitWorkerService(new GameEventsService()));
   const controller = new AppController(new AppService(), rooms);
+  // Rooms arm real timers (grace, idle close); leaving one running keeps Jest from exiting.
+  afterAll(() => rooms.onModuleDestroy());
 
   it('answers the root route', () => {
     expect(controller.getHello()).toBe('Hello World!');
