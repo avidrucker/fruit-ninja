@@ -1,0 +1,72 @@
+/**
+ * The socket.io contract between the browser and the server.
+ *
+ * Types only, so the frontend's JSDoc can import it (`import('…/protocol').X`) and `tsc --checkJs`
+ * holds both sides to the same event names and payloads.
+ */
+
+/** A player as other players see them. `id` is public; the rejoin token never leaves its owner. */
+export interface PlayerView {
+  id: string;
+  username: string;
+  isOwner: boolean;
+  score: number;
+}
+
+/** A fruit in the room's 100×100 play field, in field units (not pixels). */
+export interface FruitView {
+  id: string;
+  name: string;
+  symbol: string;
+  x: number;
+  y: number;
+  radius: number;
+  score: number;
+}
+
+export type Ack<T extends object = object> =
+  | ({ success: true } & T)
+  | { success: false; error: string };
+
+/** What a client gets back when it creates or joins: who it is, and how to come back. */
+export interface Seat {
+  roomCode: string;
+  playerId: string;
+  rejoinToken: string;
+  players: PlayerView[];
+  isGameStarted: boolean;
+  endTime?: number;
+}
+
+export interface CreateRoomPayload {
+  username: string;
+}
+
+export interface JoinRoomPayload {
+  roomCode: string;
+  username: string;
+  /** Present when this tab already holds a seat in the room (page change, refresh, reconnect). */
+  rejoinToken?: string;
+}
+
+export interface SlicePayload {
+  fruitId: string;
+}
+
+export interface ClientToServerEvents {
+  create_room: (payload: CreateRoomPayload, ack: (res: Ack<Seat>) => void) => void;
+  join_room: (payload: JoinRoomPayload, ack: (res: Ack<Seat>) => void) => void;
+  start_game: (ack: (res: Ack<{ endTime: number }>) => void) => void;
+  slice: (payload: SlicePayload) => void;
+}
+
+export interface ServerToClientEvents {
+  /** The room's roster changed: someone joined, left, or ownership moved. */
+  'players:update': (data: { players: PlayerView[] }) => void;
+  game_started: (data: { endTime: number }) => void;
+  'fruits:update': (data: { fruits: FruitView[] }) => void;
+  /** Sent to the slicer alone. */
+  'score:update': (data: { playerId: string; gained: number; total: number }) => void;
+  'leaderboard:update': (data: { leaderboard: PlayerView[] }) => void;
+  'game:end': (data: { leaderboard: PlayerView[] }) => void;
+}

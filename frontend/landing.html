@@ -482,8 +482,8 @@
               id="roomCodeInput"
               type="text"
               placeholder="ABC123"
-              minlength="4"
-              maxlength="8"
+              minlength="6"
+              maxlength="6"
               autocapitalize="characters"
             />
           </div>
@@ -550,6 +550,8 @@
     <script type="module">
       // Import the socket functionality
       import { getSocket } from "./src/socket.js";
+      import { enterRoom, formIsComplete } from "./src/lib/room-client.js";
+      import { seatStore } from "./src/lib/session.js";
 
       document.addEventListener("DOMContentLoaded", () => {
         const socket = getSocket();
@@ -606,16 +608,19 @@
         // Form validation
         function validate() {
           errorMsg.classList.remove("show");
-          const nameOk = usernameInput.value.trim().length >= 2;
-          const modeOk = !!mode;
-          const roomOk =
-            mode !== "join" || roomCodeInput.value.trim().length >= 4;
-          continueBtn.disabled = !(nameOk && modeOk && roomOk);
-          return !continueBtn.disabled;
+          const ok = formIsComplete({
+            mode,
+            username: usernameInput.value,
+            roomCode: roomCodeInput.value,
+          });
+          continueBtn.disabled = !ok;
+          return ok;
         }
 
         // Navigation logic
+        let busy = false;
         async function navigate() {
+          if (busy) return;
           if (!validate()) {
             errorMsg.textContent = "Please complete all required fields.";
             errorMsg.classList.add("show");
@@ -625,64 +630,26 @@
           const username = usernameInput.value.trim();
           const roomCode = roomCodeInput.value.trim().toUpperCase();
 
-          // Store username in session storage
-          sessionStorage.setItem("username", username);
-
+          busy = true;
           continueBtn.disabled = true;
           continueBtn.textContent =
             mode === "create" ? "Creating..." : "Joining...";
 
-          try {
-            // Check socket connection
-            if (!socket.connected) {
-              console.log("Socket not connected, attempting to connect...");
-              socket.connect();
-              await new Promise((resolve) => {
-                const checkConnection = () => {
-                  if (socket.connected) {
-                    resolve();
-                  } else {
-                    setTimeout(checkConnection, 100);
-                  }
-                };
-                checkConnection();
-              });
-            }
-
-            if (mode === "create") {
-              socket.emit("create_room", { username }, (response) => {
-                if (response.success) {
-                  sessionStorage.setItem("roomCode", response.roomCode);
-                  sessionStorage.setItem("isOwner", "true");
-                  window.location.replace("./game.html");
-                } else {
-                  showToast(response.error || "Failed to create room", "error");
-                  continueBtn.disabled = false;
-                  continueBtn.textContent = "Continue";
-                }
-              });
-            } else {
-              socket.emit("join_room", { username, roomCode }, (response) => {
-                if (response.success) {
-                  sessionStorage.setItem("roomCode", roomCode);
-                  sessionStorage.setItem("isOwner", "false");
-                  window.location.replace("./game.html");
-                } else {
-                  showToast(response.error || "Failed to join room", "error");
-                  continueBtn.disabled = false;
-                  continueBtn.textContent = "Continue";
-                }
-              });
-            }
-          } catch (error) {
-            console.error("Connection error:", error);
-            showToast(
-              "Failed to connect to server. Please try again.",
-              "error"
-            );
-            continueBtn.disabled = false;
-            continueBtn.textContent = "Continue";
+          const res = await enterRoom(
+            socket,
+            mode === "create"
+              ? { mode: "create", username }
+              : { mode: "join", username, roomCode }
+          );
+          if (res.success) {
+            seatStore(sessionStorage).save(res, username);
+            window.location.replace("./game.html");
+            return;
           }
+          busy = false;
+          showToast(res.error, "error");
+          continueBtn.disabled = false;
+          continueBtn.textContent = "Continue";
         }
 
         // Event listeners

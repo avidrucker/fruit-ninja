@@ -1,15 +1,46 @@
 {
   "name": "fruit-ninja-frontend",
   "version": "1.0.0",
-  "description": "Pixi.js frontend for Fruit Ninja matrix visualization",
+  "description": "Pixi.js frontend for Fruit Ninja",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "test": "NODE_OPTIONS=--experimental-vm-modules jest --selectProjects unit",
+    "test:e2e": "NODE_OPTIONS=--experimental-vm-modules jest --selectProjects e2e --runInBand",
+    "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "express": "^4.18.2"
   },
   "author": "",
-  "license": "MIT"
-} 
+  "license": "MIT",
+  "type": "module",
+  "jest": {
+    "projects": [
+      {
+        "displayName": "unit",
+        "testEnvironment": "node",
+        "transform": {},
+        "testMatch": [
+          "<rootDir>/test/unit/**/*.test.js"
+        ]
+      },
+      {
+        "displayName": "e2e",
+        "testEnvironment": "node",
+        "transform": {},
+        "testMatch": [
+          "<rootDir>/test/e2e/**/*.test.js"
+        ]
+      }
+    ]
+  },
+  "devDependencies": {
+    "jest": "^30.5.2",
+    "pixi.js": "7.3.2",
+    "playwright-core": "^1.66.0",
+    "socket.io-client": "4.7.2",
+    "typescript": "~5.9.3"
+  }
+}

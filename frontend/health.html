@@ -237,16 +237,18 @@
       >
     </footer>
 
-    <script>
+    <script type="module">
+      import { escapeHtml } from "./src/lib/escape.js";
+
       function formatStat(label, value) {
-        return `<div class="stat"><span>${label}</span><span>${value}</span></div>`;
+        return `<div class="stat"><span>${escapeHtml(label)}</span><span>${escapeHtml(value)}</span></div>`;
       }
 
       function formatRoomCard(roomCode, roomData) {
         return `
                 <div class="room-card">
                     <div class="room-header">
-                        <strong>Room: ${roomCode}</strong>
+                        <strong>Room: ${escapeHtml(roomCode)}</strong>
                         <span>${roomData.players.length} players</span>
                     </div>
                     <div class="stat">
@@ -262,10 +264,10 @@
                           .map(
                             (player) => `
                             <div class="stat">
-                                <span>${player.username} ${
+                                <span>${escapeHtml(player.username)} ${
                               player.isOwner ? "👑" : ""
                             }</span>
-                                <span>Score: ${player.score}</span>
+                                <span>Score: ${escapeHtml(player.score)}</span>
                             </div>
                         `
                           )
@@ -355,6 +357,9 @@
                 `;
         }
       }
+
+      // The Refresh button's onclick needs it global; module scripts are scoped.
+      window.fetchHealth = fetchHealth;
 
       // Initial fetch
       fetchHealth();

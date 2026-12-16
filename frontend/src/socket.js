@@ -1,61 +1,29 @@
-// Singleton socket instance
+// @ts-check
+/** @typedef {import('./lib/protocol.js').GameSocket} GameSocket */
+
+/**
+ * Where the backend lives. A test can point the page elsewhere by setting
+ * `window.FRUIT_NINJA_BACKEND` before this module loads.
+ */
+const BACKEND_URL =
+  /** @type {{ FRUIT_NINJA_BACKEND?: string }} */ (/** @type {unknown} */ (window)).FRUIT_NINJA_BACKEND ??
+  "http://localhost:3000";
+
+/** @type {GameSocket | null} */
 let socket = null;
 
+/** One connection per page. */
 export function getSocket() {
   if (!socket) {
-    // Local play: talk to your own backend, never the author's public server.
-    socket = io("http://localhost:3000", {
-      transports: ["websocket"],
-      upgrade: false,
-      secure: false,
-      // Enhanced reconnection options
-      reconnection: true,
-      reconnectionDelay: 100,
-      reconnectionDelayMax: 1000,
-      reconnectionAttempts: 10,
-      timeout: 10000,
-      // Keep alive with ping
-      pingInterval: 2000,
-      pingTimeout: 5000,
-      // Prevent auto connect
-      autoConnect: false,
-    });
-
-    socket.on("connect", () => {
-      console.log("Socket connected:", socket.id);
-    });
-
-    socket.on("disconnect", () => {
-      console.log("Socket disconnected");
-    });
-
-    socket.on("reconnect", (attemptNumber) => {
-      const username = sessionStorage.getItem("username");
-      const roomCode = sessionStorage.getItem("roomCode");
-      if (username && roomCode) {
-        socket.emit(
-          "join_room",
-          { username, roomCode, isRejoin: true },
-          (response) => {
-            console.log("Rejoin response:", response);
-          }
-        );
-      }
-    });
-
-    socket.on("error", (error) => {
-      console.error("Socket error:", error);
-    });
-
-    socket.connect();
+    socket = /** @type {GameSocket} */ (
+      io(BACKEND_URL, {
+        transports: ["websocket"],
+        reconnection: true,
+        reconnectionDelay: 100,
+        reconnectionDelayMax: 1000,
+        timeout: 10000,
+      })
+    );
   }
   return socket;
-}
-
-// Force disconnect and cleanup
-export function cleanup() {
-  if (socket) {
-    socket.disconnect();
-    socket = null;
-  }
 }

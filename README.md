@@ -180,3 +180,20 @@ The comprehensive health dashboard (`/health.html`) provides real-time monitorin
 
 **🎮 Built with ❤️ using NestJS, Pixi.js, Socket.IO, and modern web technologies**  
 *Experience the future of multiplayer gaming with stunning visuals and smooth gameplay*
+## Running and testing locally
+
+Install with pnpm (`--ignore-scripts` is enough; nothing needs an install script):
+
+```sh
+cd backend  && pnpm install --ignore-scripts && pnpm run build && node dist/main   # 127.0.0.1:3000
+cd frontend && pnpm install --ignore-scripts && node server.js                     # 127.0.0.1:3050
+```
+
+| Command | Where | What it checks |
+|---|---|---|
+| `pnpm run typecheck` | backend | strict TypeScript, including the shared socket contract `src/shared/protocol.ts` |
+| `pnpm test` | backend | unit tests: validation, fruit physics, fruit loop, rooms and seats, gateway |
+| `pnpm run test:e2e` | backend | the real server on a random port with real socket.io clients |
+| `pnpm run typecheck` | frontend | the plain JS, type-checked through JSDoc against the same contract |
+| `pnpm test` | frontend | unit tests of `src/lib` (escaping, geometry, views, seat storage, room client) |
+| `pnpm run test:e2e` | frontend | one two-player game in headless Chromium; build the backend first. Uses Playwright's `chrome-headless-shell` (or `HEADLESS_SHELL=/path`) |

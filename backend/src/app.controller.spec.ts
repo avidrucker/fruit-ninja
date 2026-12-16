@@ -1,22 +1,22 @@
-import { Test, TestingModule } from '@nestjs/testing';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { GameEventsService } from './game/events/game-events.service';
+import { FruitWorkerService } from './game/fruit-worker/fruit-worker.service';
+import { RoomService } from './game/room/room.service';
 
 describe('AppController', () => {
-  let appController: AppController;
+  const rooms = new RoomService(new FruitWorkerService(new GameEventsService()));
+  const controller = new AppController(new AppService(), rooms);
 
-  beforeEach(async () => {
-    const app: TestingModule = await Test.createTestingModule({
-      controllers: [AppController],
-      providers: [AppService],
-    }).compile();
-
-    appController = app.get<AppController>(AppController);
+  it('answers the root route', () => {
+    expect(controller.getHello()).toBe('Hello World!');
   });
 
-  describe('root', () => {
-    it('should return "Hello World!"', () => {
-      expect(appController.getHello()).toBe('Hello World!');
-    });
+  it('reports rooms on /health without leaking rejoin tokens', () => {
+    const seat = rooms.createRoom('s', 'alice');
+    const health = controller.getHealth();
+    expect(health.status).toBe('ok');
+    expect(health.game.gameRooms.totalRooms).toBe(1);
+    expect(JSON.stringify(health)).not.toContain(seat.rejoinToken);
   });
 });

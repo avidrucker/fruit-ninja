@@ -1,13 +1,11 @@
-import { Controller, Get, Post, Body } from '@nestjs/common';
+import { Controller, Get } from '@nestjs/common';
 import { AppService } from './app.service';
-import { FruitWorkerService } from './game/fruit-worker/fruit-worker.service';
 import { RoomService } from './game/room/room.service';
 
 @Controller()
 export class AppController {
   constructor(
     private readonly appService: AppService,
-    private readonly fruitWorker: FruitWorkerService,
     private readonly roomService: RoomService,
   ) {}
 

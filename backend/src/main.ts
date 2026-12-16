@@ -12,6 +12,7 @@ async function bootstrap() {
       'http://localhost:3000',  // For local development
       'http://localhost:5500',  // For local development
       'http://localhost:3050',  // The local frontend (frontend/server.js)
+      'http://127.0.0.1:3050',
     ],
     methods: ['GET', 'POST'],
     allowedHeaders: ['Content-Type'],
