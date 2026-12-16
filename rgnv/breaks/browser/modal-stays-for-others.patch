@@ -3,7 +3,8 @@ arm: prove
 suite: browser
 break: enterGame no longer removes the game-over modal
 kill: two players: create, join, refresh, step away and rejoin, play twice, leave, close
-expect-message: .game-over-modal").count(), 0
+expect-message: bob: game-over screen closed when the round starts
+note: the expected message was revised after the first run; the original substring named the call line, which the eventually() helper does not include in its error. The run showed the right failure (bob still saw the game-over screen: expected 0, received 1), and eventually() now names each check
 
 diff --git a/frontend/src/game.js b/frontend/src/game.js
 index 5a6cbbd..d2c6240 100644

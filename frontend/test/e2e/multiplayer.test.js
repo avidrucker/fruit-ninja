@@ -111,8 +111,11 @@ async function enter(page, name, roomCode) {
   await page.waitForURL("**/game.html");
 }
 
-/** Retries `read` until it equals `expected` (deep), or fails with the last value seen. */
-async function eventually(read, expected, timeout = 5000) {
+/**
+ * Retries `read` until it equals `expected` (deep), or fails with the last value seen. `what`
+ * names the check in the failure, so a red run says which fact broke, not only a line number.
+ */
+async function eventually(what, read, expected, timeout = 5000) {
   const until = Date.now() + timeout;
   for (;;) {
     const value = await read();
@@ -120,7 +123,7 @@ async function eventually(read, expected, timeout = 5000) {
       expect(value).toEqual(expected);
       return;
     } catch (e) {
-      if (Date.now() > until) throw e;
+      if (Date.now() > until) throw new Error(`${what}: ${e.message}`);
       await new Promise((r) => setTimeout(r, 100));
     }
   }
@@ -137,15 +140,15 @@ test("two players: create, join, refresh, step away and rejoin, play twice, leav
   expect(code).toMatch(/^[A-Z0-9]{6}$/);
 
   await enter(bob.page, "bob", code.toLowerCase());
-  await eventually(() => roster(alice.page), ["<b>alice</b>", "bob"]);
-  await eventually(() => roster(bob.page), ["<b>alice</b>", "bob"]);
+  await eventually("alice sees both players", () => roster(alice.page), ["<b>alice</b>", "bob"]);
+  await eventually("bob sees both players", () => roster(bob.page), ["<b>alice</b>", "bob"]);
   expect(await alice.page.locator("#playerList b").count()).toBe(0); // the name stayed text
-  await eventually(() => bob.page.locator("#startGameBtn").isVisible(), false);
+  await eventually("bob, not the owner, has no Start button", () => bob.page.locator("#startGameBtn").isVisible(), false);
 
   // The owner refreshes in the lobby: still one alice, still the owner.
   await alice.page.reload();
-  await eventually(() => roster(alice.page), ["<b>alice</b>", "bob"]);
-  await eventually(() => alice.page.locator("#startGameBtn").isVisible(), true);
+  await eventually("after a refresh alice still sees both players", () => roster(alice.page), ["<b>alice</b>", "bob"]);
+  await eventually("after a refresh alice is still the owner", () => alice.page.locator("#startGameBtn").isVisible(), true);
 
   for (let round = 1; round <= 2; round++) {
     const startButton = round === 1 ? "#startGameBtn" : ".restart-btn";
@@ -154,9 +157,10 @@ test("two players: create, join, refresh, step away and rejoin, play twice, leav
     const inGame = (pages) =>
       Promise.all(
         pages.map(async (p) => {
+          const who = p === alice.page ? "alice" : "bob";
           await p.locator("#gameContainer canvas").waitFor();
-          await eventually(() => p.locator(".game-over-modal").count(), 0);
-          await eventually(() => p.locator("#gameContainer canvas").count(), 1);
+          await eventually(`${who}: game-over screen closed when the round starts`, () => p.locator(".game-over-modal").count(), 0);
+          await eventually(`${who}: exactly one game canvas`, () => p.locator("#gameContainer canvas").count(), 1);
         }),
       );
     await inGame([alice.page, bob.page]);
@@ -204,12 +208,12 @@ test("two players: create, join, refresh, step away and rejoin, play twice, leav
   // Bob leaves for good: he is off the roster at once and the room drops from his Rejoin list.
   await bob.page.click(".game-over-modal .leave-btn");
   await bob.page.waitForURL("**/landing.html");
-  await eventually(() => roster(alice.page), ["<b>alice</b>"]);
+  await eventually("bob is off alice's roster as soon as he leaves", () => roster(alice.page), ["<b>alice</b>"]);
   expect(await bob.page.locator(`.rejoin-btn[data-room="${code}"]`).count()).toBe(0);
 
   // He joins again as a newcomer; then the owner closes the room and both end up in the lobby.
   await enter(bob.page, "bob", code);
-  await eventually(() => roster(alice.page), ["<b>alice</b>", "bob"]);
+  await eventually("bob is back on alice's roster as a newcomer", () => roster(alice.page), ["<b>alice</b>", "bob"]);
   alice.page.once("dialog", (d) => d.accept());
   await alice.page.click(".game-over-modal .close-room-btn");
   await Promise.all([alice.page, bob.page].map((p) => p.waitForURL("**/landing.html")));
@@ -217,7 +221,7 @@ test("two players: create, join, refresh, step away and rejoin, play twice, leav
   await bob.page.fill("#usernameInput", "bob");
   await bob.page.fill("#roomCodeInput", code);
   await bob.page.click("#continueBtn");
-  await eventually(() => bob.page.locator(".toast").allTextContents(), ["Room not found"]);
+  await eventually("the closed room's code is refused", () => bob.page.locator(".toast").allTextContents(), ["Room not found"]);
 
   expect(alice.errors).toEqual([]);
   expect(bob.errors).toEqual([]);
