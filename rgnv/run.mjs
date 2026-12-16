@@ -27,10 +27,11 @@ const jestOf = (dir) => join(root, dir, "node_modules/.bin/jest");
 
 /** How each suite is run. `prepare` runs before every run (the browser test needs a fresh build). */
 const SUITES = {
-  "backend-unit": { cwd: "backend", args: [] },
-  "backend-integration": { cwd: "backend", args: ["--config", "test/jest-e2e.json"] },
-  "frontend-unit": { cwd: "frontend", args: ["--selectProjects", "unit"], esm: true },
+  "backend-unit": { cwd: "backend", args: [], limitMs: 60_000 },
+  "backend-integration": { cwd: "backend", args: ["--config", "test/jest-e2e.json"], limitMs: 60_000 },
+  "frontend-unit": { cwd: "frontend", args: ["--selectProjects", "unit"], esm: true, limitMs: 60_000 },
   browser: {
+    limitMs: 240_000,
     cwd: "frontend",
     args: ["--selectProjects", "e2e", "--runInBand"],
     esm: true,
@@ -47,6 +48,8 @@ const opt = (name, fallback) => {
 const RUNS = Number(opt("runs", 3));
 const onlySuite = opt("suite", null);
 const onlyBreak = opt("break", null);
+/** A run longer than this is a hang (Stryker's "timeout"), not a result. */
+const RUN_LIMIT_MS = Number(opt("limit", 0)) * 1000 || undefined;
 
 // ---------- breaks ----------
 /** Header lines are `key: value` before the first `diff --git`; git apply skips them. */
@@ -101,11 +104,18 @@ function runSuite(name) {
   const file = join(out, `run-${++runCounter}.json`);
   rmSync(file, { force: true });
   const env = { ...process.env, ...(suite.esm ? { NODE_OPTIONS: "--experimental-vm-modules" } : {}) };
-  spawnSync(jestOf(suite.cwd), [...suite.args, "--silent", "--json", `--outputFile=${file}`], {
+  const started = Date.now();
+  const limit = RUN_LIMIT_MS ?? suite.limitMs;
+  const proc = spawnSync(jestOf(suite.cwd), [...suite.args, "--silent", "--json", `--outputFile=${file}`], {
     cwd: join(root, suite.cwd),
     env,
     encoding: "utf8",
+    timeout: limit,
+    killSignal: "SIGKILL",
   });
+  if (proc.error && /ETIMEDOUT/.test(String(proc.error.code)))
+    return { valid: true, timeout: true, failed: new Set(), messages: "", seconds: limit / 1000 };
+  const seconds = Math.round((Date.now() - started) / 100) / 10;
   if (!existsSync(file)) return { valid: false, reason: "exception: no jest report", failed: new Set(), messages: "" };
   const report = JSON.parse(readFileSync(file, "utf8"));
   const failed = new Set();
@@ -119,15 +129,16 @@ function runSuite(name) {
         messages += a.failureMessages.join("\n");
       }
   }
-  if (execErrors) return { valid: true, nonViable: true, failed, messages: messages + report.testResults.map((t) => t.message).join("\n"), total: report.numTotalTests };
+  if (execErrors) return { seconds, valid: true, nonViable: true, failed, messages: messages + report.testResults.map((t) => t.message).join("\n"), total: report.numTotalTests };
   if (report.numTotalTests === 0) return { valid: false, reason: "zero-tests", failed, messages };
   if (report.numFailedTests !== failed.size) return { valid: false, reason: "count-mismatch", failed, messages };
-  return { valid: true, failed, messages, total: report.numTotalTests };
+  return { valid: true, failed, messages, total: report.numTotalTests, seconds };
 }
 
 /** Compares a mutant run with its prediction (axes F and G). */
 function classify(run, b) {
   if (!run.valid) return `invalid:${run.reason}`;
+  if (run.timeout) return "timeout";
   if (run.nonViable) return "non-viable";
   if (run.failed.size === 0) return "survived";
   const missing = b.kill.filter((k) => !run.failed.has(k));
@@ -149,9 +160,12 @@ const branch = git("rev-parse", "--abbrev-ref", "HEAD").trim();
 const date = new Date().toISOString().slice(0, 10);
 const startTree = treeState();
 const log = [];
+const logFile = join(out, "report.txt");
+writeFileSync(logFile, "");
 const say = (s) => {
   console.log(s);
   log.push(s);
+  writeFileSync(logFile, log.join("\n") + "\n");
 };
 let ok = true;
 const fail = (s) => {
@@ -209,6 +223,7 @@ for (const b of breaks) {
     const r = runSuite(b.suite);
     outcomes.push(classify(r, b));
     failedSets.push(r.failed);
+    say(`    mutant:${b.name} run ${i + 1}: ${outcomes.at(-1).slice(0, 100)} (${r.seconds}s)`);
   }
   apply(b, true);
   const clean = treeState() === startTree;
@@ -252,5 +267,4 @@ for (const s of suites) {
 }
 
 say(`\n${ok ? "RUN-RGNV" : "NOT RGNV"} ${branch}@${sha} ${date}`);
-writeFileSync(join(out, "report.txt"), log.join("\n") + "\n");
 process.exit(ok ? 0 : 1);
