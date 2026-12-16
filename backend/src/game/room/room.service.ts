@@ -12,6 +12,9 @@ export const GAME_DURATION_MS = Number(process.env.GAME_DURATION_MS) || 2 * 60 *
  * the game page, a refresh, and a short network blip; after it the player leaves the room.
  */
 export const RECONNECT_GRACE_MS = 5000;
+/** A lobby with no game started for this long is closed, even with tabs still open on it. */
+export const LOBBY_IDLE_MS = Number(process.env.LOBBY_IDLE_MS) || 30 * 60 * 1000;
+export const IDLE_CLOSE_REASON = 'The room was closed after 30 minutes without a game';
 
 interface Player {
   id: string;
@@ -32,15 +35,21 @@ interface Room {
   isGameStarted: boolean;
   endTime?: number;
   gameTimer?: NodeJS.Timeout;
+  /** Runs while the room is a lobby; closes the room when it fires. */
+  idleTimer?: NodeJS.Timeout;
 }
 
 export type RoomEvent =
   | { type: 'roster'; roomCode: string; players: PlayerView[] }
-  | { type: 'ended'; roomCode: string; leaderboard: PlayerView[] };
+  | { type: 'ended'; roomCode: string; leaderboard: PlayerView[] }
+  | { type: 'closed'; roomCode: string; reason: string };
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
 const fail = (error: string) => ({ ok: false, error }) as const;
+
+export const GAME_IN_PROGRESS =
+  'This game is in progress. You can join when the round ends';
 
 @Injectable()
 export class RoomService implements OnModuleDestroy {
@@ -73,6 +82,7 @@ export class RoomService implements OnModuleDestroy {
     };
     this.rooms.set(code, room);
     this.seats.set(socketId, { roomCode: code, playerId: player.id });
+    this.armIdleTimer(room);
     return this.seatOf(room, player);
   }
 
@@ -85,7 +95,7 @@ export class RoomService implements OnModuleDestroy {
     roomCode: string,
     username: string,
     rejoinToken?: string,
-  ): Result<Seat & { isNewPlayer: boolean }> {
+  ): Result<Seat & { isNewPlayer: boolean; displacedSocketId?: string }> {
     const room = this.rooms.get(roomCode);
     if (!room) return fail('Room not found');
 
@@ -95,36 +105,60 @@ export class RoomService implements OnModuleDestroy {
 
     if (returning) {
       if (returning.socketId !== socketId) this.vacate(socketId);
-      if (returning.socketId && returning.socketId !== socketId)
-        this.seats.delete(returning.socketId);
+      // Another live page held this seat (the same player opened a second tab): it loses it.
+      const displacedSocketId =
+        returning.socketId && returning.socketId !== socketId ? returning.socketId : undefined;
+      if (displacedSocketId) this.seats.delete(displacedSocketId);
       clearTimeout(returning.graceTimer);
       returning.graceTimer = undefined;
       returning.socketId = socketId;
       this.seats.set(socketId, { roomCode, playerId: returning.id });
-      return { ok: true, value: { ...this.seatOf(room, returning), isNewPlayer: false } };
+      return {
+        ok: true,
+        value: { ...this.seatOf(room, returning), isNewPlayer: false, displacedSocketId },
+      };
     }
 
-    if (room.isGameStarted) return fail('Game already started');
+    if (room.isGameStarted) return fail(GAME_IN_PROGRESS);
     this.vacate(socketId);
     const player = this.newPlayer(socketId, username);
     room.players.set(player.id, player);
     this.seats.set(socketId, { roomCode, playerId: player.id });
+    this.armIdleTimer(room);
     return { ok: true, value: { ...this.seatOf(room, player), isNewPlayer: true } };
   }
 
-  /** A connection dropped: keep its seat for the grace period, then give it up. */
+  /**
+   * A connection dropped. During a game its seat is kept until the game ends, so the player can
+   * come back; in the lobby it is kept for the grace period (a page change or a refresh).
+   */
   disconnect(socketId: string): void {
     const seat = this.seats.get(socketId);
     this.seats.delete(socketId);
     if (!seat) return;
-    const player = this.rooms.get(seat.roomCode)?.players.get(seat.playerId);
-    if (!player || player.socketId !== socketId) return;
+    const room = this.rooms.get(seat.roomCode);
+    const player = room?.players.get(seat.playerId);
+    if (!room || !player || player.socketId !== socketId) return;
     player.socketId = null;
-    clearTimeout(player.graceTimer);
-    player.graceTimer = setTimeout(
-      () => this.removePlayer(seat.roomCode, seat.playerId),
-      RECONNECT_GRACE_MS,
-    );
+    if (!room.isGameStarted) this.startGrace(room.code, player);
+  }
+
+  /** The player chose to leave: gone at once, wherever the room is. */
+  leaveRoom(socketId: string): Result<{ roomCode: string }> {
+    const seat = this.seats.get(socketId);
+    if (!seat || !this.rooms.has(seat.roomCode)) return fail('You are not in a room');
+    this.removePlayer(seat.roomCode, seat.playerId);
+    return { ok: true, value: { roomCode: seat.roomCode } };
+  }
+
+  /** The owner closes the room for everyone. */
+  closeRoom(socketId: string): Result<{ roomCode: string }> {
+    const seat = this.seats.get(socketId);
+    const room = seat && this.rooms.get(seat.roomCode);
+    if (!seat || !room) return fail('You are not in a room');
+    if (room.ownerId !== seat.playerId) return fail('Only the room owner can close the room');
+    this.close(room, 'The owner closed the room');
+    return { ok: true, value: { roomCode: room.code } };
   }
 
   startGame(socketId: string): Result<{ roomCode: string; endTime: number }> {
@@ -136,6 +170,8 @@ export class RoomService implements OnModuleDestroy {
 
     room.players.forEach((p) => (p.score = 0));
     room.isGameStarted = true;
+    clearTimeout(room.idleTimer);
+    room.idleTimer = undefined;
     room.endTime = Date.now() + GAME_DURATION_MS;
     room.gameTimer = setTimeout(() => this.endGame(room.code), GAME_DURATION_MS);
     this.fruitWorker.startGameForRoom(room.code);
@@ -210,6 +246,33 @@ export class RoomService implements OnModuleDestroy {
     room.gameTimer = undefined;
     this.fruitWorker.stopGameForRoom(roomCode);
     this.events.next({ type: 'ended', roomCode, leaderboard: this.leaderboard(room) });
+    // Seats held for players who were away during the game now get the usual grace period.
+    for (const p of room.players.values()) if (p.socketId === null) this.startGrace(roomCode, p);
+    this.armIdleTimer(room);
+  }
+
+  private startGrace(roomCode: string, player: Player): void {
+    clearTimeout(player.graceTimer);
+    player.graceTimer = setTimeout(
+      () => this.removePlayer(roomCode, player.id),
+      RECONNECT_GRACE_MS,
+    );
+  }
+
+  /** (Re)starts the lobby's idle clock: any join or finished game counts as activity. */
+  private armIdleTimer(room: Room): void {
+    clearTimeout(room.idleTimer);
+    room.idleTimer = setTimeout(() => {
+      if (this.rooms.get(room.code) === room && !room.isGameStarted)
+        this.close(room, IDLE_CLOSE_REASON);
+    }, LOBBY_IDLE_MS);
+  }
+
+  private close(room: Room, reason: string): void {
+    for (const p of room.players.values()) if (p.socketId) this.seats.delete(p.socketId);
+    this.disposeRoom(room);
+    this.rooms.delete(room.code);
+    this.events.next({ type: 'closed', roomCode: room.code, reason });
   }
 
   private removePlayer(roomCode: string, playerId: string): void {
@@ -241,6 +304,7 @@ export class RoomService implements OnModuleDestroy {
 
   private disposeRoom(room: Room): void {
     clearTimeout(room.gameTimer);
+    clearTimeout(room.idleTimer);
     room.players.forEach((p) => clearTimeout(p.graceTimer));
     this.fruitWorker.stopGameForRoom(room.code);
   }

@@ -104,7 +104,7 @@ describe('Game server (integration)', () => {
   it('refuses newcomers mid-game but lets a refreshed player back in', async () => {
     const alice = await arrive('alice');
     await new Promise((r) => alice.game.emit('start_game', r));
-    await expect(join(await connect(), alice.seat.roomCode, 'dave')).rejects.toThrow('Game already started');
+    await expect(join(await connect(), alice.seat.roomCode, 'dave')).rejects.toThrow('This game is in progress');
 
     alice.game.disconnect(); // refresh
     const again = await join(await connect(), alice.seat.roomCode, 'alice', alice.seat.rejoinToken);

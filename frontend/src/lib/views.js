@@ -44,6 +44,11 @@ export function podiumHtml(leaderboard) {
   return `<div class="podium">${place(1)}${place(0)}${place(2)}</div>`;
 }
 
+/** What the owner sees at the end of a game: play again, or close the room. */
+export const OWNER_BUTTONS =
+  '<button class="btn restart-btn">Start New Game</button> <button class="btn secondary-btn close-room-btn">Close room</button>';
+const WAITING_NOTE = '<p class="waiting-note">Waiting for the owner to start a new game…</p>';
+
 /**
  * The game-over dialog's content. Only the owner gets the restart button.
  * @param {PlayerView[]} leaderboard @param {string} myId @param {boolean} isOwner
@@ -56,7 +61,8 @@ export function gameOverHtml(leaderboard, myId, isOwner) {
     <h3>Final Scores</h3>
     ${leaderboardHtml(leaderboard, myId)}
   </div>
-  ${isOwner ? '<button class="btn restart-btn">Start New Game</button>' : '<p class="waiting-note">Waiting for the owner to start a new game…</p>'}
+  ${isOwner ? OWNER_BUTTONS : WAITING_NOTE}
+  <button class="btn secondary-btn leave-btn">Leave room</button>
 </div>`;
 }
 

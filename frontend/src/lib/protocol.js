@@ -11,4 +11,5 @@
  * @typedef {import('socket.io-client').Socket<ServerToClientEvents, ClientToServerEvents>} GameSocket
  */
 /** @typedef {import('../../../backend/src/shared/protocol').Ack<Seat>} SeatAck */
+/** @typedef {import('../../../backend/src/shared/protocol').Ack} PlainAck */
 export {};

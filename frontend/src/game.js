@@ -2,9 +2,9 @@
 import FruitNinjaRenderer from "./renderer.js";
 import { getSocket } from "./socket.js";
 import { formatTime } from "./lib/format.js";
-import { stayInRoom } from "./lib/room-client.js";
+import { roomCommand, stayInRoom } from "./lib/room-client.js";
 import { seatStore } from "./lib/session.js";
-import { amOwner, gameOverHtml, leaderboardHtml } from "./lib/views.js";
+import { OWNER_BUTTONS, amOwner, gameOverHtml, leaderboardHtml } from "./lib/views.js";
 /** @typedef {import('./lib/protocol.js').PlayerView} PlayerView */
 /** @typedef {import('./lib/protocol.js').Seat} Seat */
 
@@ -12,7 +12,7 @@ import { amOwner, gameOverHtml, leaderboardHtml } from "./lib/views.js";
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
 document.addEventListener("DOMContentLoaded", () => {
-  const seats = seatStore(sessionStorage);
+  const seats = seatStore(sessionStorage, localStorage);
   const saved = seats.load();
   if (!saved) {
     window.location.replace("./landing.html");
@@ -42,8 +42,22 @@ document.addEventListener("DOMContentLoaded", () => {
         return el;
       }),
     );
-    $("startGameBtn").style.display = amOwner(list, myId) ? "block" : "none";
+    syncOwnerControls();
   };
+
+  /** Owner-only controls follow the server's roster, so a new owner gets them at once. */
+  function syncOwnerControls() {
+    const owner = amOwner(players, myId);
+    $("startGameBtn").style.display = owner ? "block" : "none";
+    $("closeRoomBtn").style.display = owner ? "inline-block" : "none";
+    const modal = document.querySelector(".game-over-modal:not(.seat-moved)");
+    if (modal && owner && !modal.querySelector(".restart-btn")) {
+      modal.querySelector(".waiting-note")?.remove();
+      modal.querySelector(".leave-btn")?.insertAdjacentHTML("beforebegin", OWNER_BUTTONS);
+      modal.querySelector(".restart-btn")?.addEventListener("click", startGame);
+      modal.querySelector(".close-room-btn")?.addEventListener("click", closeRoom);
+    }
+  }
 
   const setScore = (/** @type {number} */ value) => {
     score = value;
@@ -70,13 +84,17 @@ document.addEventListener("DOMContentLoaded", () => {
   };
   setInterval(tickTimer, 250);
 
-  const leaveToLanding = (/** @type {string} */ reason) => {
-    seats.clear();
-    toast(`${reason}. Returning to the lobby…`, "error");
+  /** The seat is gone for good: forget it, say why, and go back to the lobby. */
+  const leaveToLanding = (/** @type {string} */ reason, /** @type {'error' | 'info'} */ type = "error") => {
+    stopStaying();
+    renderer.stop();
+    endTime = null;
+    seats.forget(saved.roomCode);
+    toast(`${reason}. Returning to the lobby…`, type);
     setTimeout(() => window.location.replace("./landing.html"), 2000);
   };
 
-  stayInRoom(socket, saved, {
+  const stopStaying = stayInRoom(socket, saved, {
     onSeat: (/** @type {Seat} */ seat) => {
       showRoster(seat.players);
       if (seat.isGameStarted && seat.endTime) enterGame(seat.endTime);
@@ -103,7 +121,43 @@ document.addEventListener("DOMContentLoaded", () => {
     modal.innerHTML = gameOverHtml(leaderboard, myId, amOwner(players, myId));
     document.body.appendChild(modal);
     modal.querySelector(".restart-btn")?.addEventListener("click", startGame);
+    modal.querySelector(".close-room-btn")?.addEventListener("click", closeRoom);
+    modal.querySelector(".leave-btn")?.addEventListener("click", leave);
   });
+  socket.on("room:closed", ({ reason }) => leaveToLanding(reason, "info"));
+  // The same player opened this room in another tab, which now holds the seat.
+  socket.on("seat:moved", () => {
+    stopStaying();
+    renderer.stop();
+    endTime = null;
+    document.querySelector(".game-over-modal")?.remove();
+    const modal = document.createElement("div");
+    modal.className = "game-over-modal seat-moved";
+    modal.innerHTML = `<div class="game-over-content">
+  <h2>Playing in another tab</h2>
+  <p>You opened this room in another tab or window, so the game moved there.</p>
+  <button class="btn take-back-btn">Play here instead</button>
+</div>`;
+    document.body.appendChild(modal);
+    modal.querySelector(".take-back-btn")?.addEventListener("click", () => window.location.reload());
+  });
+
+  async function leave() {
+    if (endTime && !window.confirm("Leave this game? You won't be able to rejoin this round.")) return;
+    const res = await roomCommand(socket, "leave_room");
+    // Not in the room any more counts as left too (e.g. it closed meanwhile).
+    if (res.success || res.error === "You are not in a room") leaveToLanding("You left the room", "info");
+    else toast(res.error, "error");
+  }
+
+  async function closeRoom() {
+    if (!window.confirm("Close this room for everyone?")) return;
+    const res = await roomCommand(socket, "close_room");
+    if (!res.success) toast(res.error, "error");
+  }
+  $("leaveRoomBtn").addEventListener("click", leave);
+  $("leaveGameBtn").addEventListener("click", leave);
+  $("closeRoomBtn").addEventListener("click", closeRoom);
 
   function startGame() {
     socket.emit("start_game", (res) => {

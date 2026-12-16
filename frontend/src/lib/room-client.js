@@ -30,6 +30,19 @@ export function enterRoom(socket, request, timeoutMs = 5000) {
 }
 
 /**
+ * Sends Leave or Close Room and resolves with the server's answer, or an error after `timeoutMs`.
+ * @param {GameSocket} socket @param {'leave_room' | 'close_room'} event @param {number} [timeoutMs]
+ * @returns {Promise<import('./protocol.js').PlainAck>}
+ */
+export function roomCommand(socket, event, timeoutMs = 5000) {
+  return new Promise((resolve) => {
+    socket.timeout(timeoutMs).emit(event, (/** @type {Error | null} */ err, /** @type {import('./protocol.js').PlainAck} */ res) =>
+      resolve(err ? { success: false, error: UNREACHABLE } : res),
+    );
+  });
+}
+
+/**
  * Keeps this tab in its room: takes the seat back on the first connection and again after every
  * reconnect, so a network blip never drops the player.
  * @param {GameSocket} socket

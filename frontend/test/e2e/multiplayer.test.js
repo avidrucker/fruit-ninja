@@ -9,13 +9,13 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 
-jest.setTimeout(90_000);
+jest.setTimeout(120_000);
 
 const here = dirname(fileURLToPath(import.meta.url));
 const frontend = join(here, "../..");
 const backendMain = join(frontend, "../backend/dist/main.js");
 // Long enough that the in-game checks below finish well before the round ends, even on a slow run.
-const GAME_MS = 12_000;
+const GAME_MS = 15_000;
 
 /** The two CDN scripts, served from the matching npm packages so the test needs no internet. */
 const CDN = {
@@ -88,12 +88,18 @@ async function player() {
     if (url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com") return route.abort();
     return route.continue();
   });
-  const page = await context.newPage();
   const errors = [];
+  const page = await openPage(context, errors);
+  return { context, page, errors };
+}
+
+/** Another tab in the same browser: shares localStorage, has its own sessionStorage. */
+async function openPage(context, errors) {
+  const page = await context.newPage();
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => process.env.E2E_DEBUG && console.log("[browser]", m.type(), m.text()));
   page.on("requestfailed", (r) => process.env.E2E_DEBUG && console.log("[failed]", r.url(), r.failure()?.errorText));
-  return { page, errors };
+  return page;
 }
 
 async function enter(page, name, roomCode) {
@@ -122,7 +128,7 @@ async function eventually(read, expected, timeout = 5000) {
 
 const roster = (page) => page.locator("#playerList .player").allTextContents();
 
-test("two players: create, join, refresh, play, finish, play again", async () => {
+test("two players: create, join, refresh, step away and rejoin, play twice, leave, close", async () => {
   const alice = await player();
   const bob = await player();
 
@@ -145,13 +151,29 @@ test("two players: create, join, refresh, play, finish, play again", async () =>
     const startButton = round === 1 ? "#startGameBtn" : ".restart-btn";
     await alice.page.click(startButton);
     const started = Date.now();
-    await Promise.all(
-      [alice.page, bob.page].map(async (p) => {
-        await p.locator("#gameContainer canvas").waitFor();
-        await eventually(() => p.locator(".game-over-modal").count(), 0);
-        await eventually(() => p.locator("#gameContainer canvas").count(), 1);
-      }),
-    );
+    const inGame = (pages) =>
+      Promise.all(
+        pages.map(async (p) => {
+          await p.locator("#gameContainer canvas").waitFor();
+          await eventually(() => p.locator(".game-over-modal").count(), 0);
+          await eventually(() => p.locator("#gameContainer canvas").count(), 1);
+        }),
+      );
+    await inGame([alice.page, bob.page]);
+
+    if (round === 1) {
+      // Bob goes back to the lobby mid-game and takes his seat back with the Rejoin button.
+      await bob.page.goto(`${SITE}/landing.html`);
+      await bob.page.click(`.rejoin-btn[data-room="${code}"]`);
+    } else {
+      // Bob closes his tab mid-game, opens a new one and types the room code into the join form.
+      await bob.page.close();
+      bob.page = await openPage(bob.context, bob.errors);
+      await enter(bob.page, "bob", code);
+    }
+    await bob.page.waitForURL("**/game.html");
+    await inGame([bob.page]);
+    expect(await roster(alice.page)).toEqual(["<b>alice</b>", "bob"]);
     // Resizing mid-game used to recurse forever.
     await bob.page.setViewportSize({ width: 900, height: 700 });
     // Swipe across the field a few times; whatever is hit, only the swiper's score may move.
@@ -178,6 +200,24 @@ test("two players: create, join, refresh, play, finish, play again", async () =>
     expect(await alice.page.locator(".restart-btn").count()).toBe(1);
     expect(await bob.page.locator(".restart-btn").count()).toBe(0);
   }
+
+  // Bob leaves for good: he is off the roster at once and the room drops from his Rejoin list.
+  await bob.page.click(".game-over-modal .leave-btn");
+  await bob.page.waitForURL("**/landing.html");
+  await eventually(() => roster(alice.page), ["<b>alice</b>"]);
+  expect(await bob.page.locator(`.rejoin-btn[data-room="${code}"]`).count()).toBe(0);
+
+  // He joins again as a newcomer; then the owner closes the room and both end up in the lobby.
+  await enter(bob.page, "bob", code);
+  await eventually(() => roster(alice.page), ["<b>alice</b>", "bob"]);
+  alice.page.once("dialog", (d) => d.accept());
+  await alice.page.click(".game-over-modal .close-room-btn");
+  await Promise.all([alice.page, bob.page].map((p) => p.waitForURL("**/landing.html")));
+  await bob.page.click(`.choice[data-mode="join"]`);
+  await bob.page.fill("#usernameInput", "bob");
+  await bob.page.fill("#roomCodeInput", code);
+  await bob.page.click("#continueBtn");
+  await eventually(() => bob.page.locator(".toast").allTextContents(), ["Room not found"]);
 
   expect(alice.errors).toEqual([]);
   expect(bob.errors).toEqual([]);

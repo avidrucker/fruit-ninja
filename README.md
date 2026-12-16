@@ -180,6 +180,19 @@ The comprehensive health dashboard (`/health.html`) provides real-time monitorin
 
 **🎮 Built with ❤️ using NestJS, Pixi.js, Socket.IO, and modern web technologies**  
 *Experience the future of multiplayer gaming with stunning visuals and smooth gameplay*
+## Rooms, leaving and rejoining
+
+- **Stepping away mid-game** keeps your seat until the round ends. Come back from the landing page's
+  "Your rooms" list, or type the room code into the join form; the same browser takes its seat back.
+  A refresh or a short network drop reconnects on its own.
+- **Leave** (in the lobby, during a game, or on the game-over screen) gives up your seat at once.
+  Leaving mid-game is final for that round.
+- **Close room** (owner only, in the lobby or on the game-over screen) sends everyone to the lobby.
+- **Rooms close by themselves** 5 seconds after the last player is gone (at the end of the round if
+  it was running), or after 30 minutes in the lobby without a game, even with tabs still open.
+- Newcomers can join only between rounds. Opening the same room in a second tab moves your seat
+  there; the first tab says so and offers "Play here instead".
+
 ## Running and testing locally
 
 Install with pnpm (`--ignore-scripts` is enough; nothing needs an install script):

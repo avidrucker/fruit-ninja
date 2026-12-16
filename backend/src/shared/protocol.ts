@@ -58,6 +58,10 @@ export interface ClientToServerEvents {
   join_room: (payload: JoinRoomPayload, ack: (res: Ack<Seat>) => void) => void;
   start_game: (ack: (res: Ack<{ endTime: number }>) => void) => void;
   slice: (payload: SlicePayload) => void;
+  /** Quit the room for good: the seat is given up at once. */
+  leave_room: (ack: (res: Ack) => void) => void;
+  /** Owner only: closes the room for everyone. */
+  close_room: (ack: (res: Ack) => void) => void;
 }
 
 export interface ServerToClientEvents {
@@ -69,4 +73,8 @@ export interface ServerToClientEvents {
   'score:update': (data: { playerId: string; gained: number; total: number }) => void;
   'leaderboard:update': (data: { leaderboard: PlayerView[] }) => void;
   'game:end': (data: { leaderboard: PlayerView[] }) => void;
+  /** The room is gone (closed by the owner, or idle too long); every page goes back to the lobby. */
+  'room:closed': (data: { reason: string }) => void;
+  /** This page's seat was taken by another page of the same player (a second tab). */
+  'seat:moved': () => void;
 }

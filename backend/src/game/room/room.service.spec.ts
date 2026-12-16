@@ -1,7 +1,15 @@
 import { PlayerView, Seat } from '../../shared/protocol';
 import { GameEventsService } from '../events/game-events.service';
 import { FruitWorkerService } from '../fruit-worker/fruit-worker.service';
-import { GAME_DURATION_MS, RECONNECT_GRACE_MS, RoomEvent, RoomService } from './room.service';
+import {
+  GAME_DURATION_MS,
+  GAME_IN_PROGRESS,
+  IDLE_CLOSE_REASON,
+  LOBBY_IDLE_MS,
+  RECONNECT_GRACE_MS,
+  RoomEvent,
+  RoomService,
+} from './room.service';
 
 const names = (players: PlayerView[]) =>
   players.map((p) => p.username + (p.isOwner ? '*' : ''));
@@ -104,7 +112,7 @@ describe('RoomService', () => {
       const bob = arrive('bob', alice.roomCode);
       rooms.startGame('alice-game');
       rooms.disconnect('bob-game');
-      expect(rooms.joinRoom('dave', alice.roomCode, 'dave')).toEqual({ ok: false, error: 'Game already started' });
+      expect(rooms.joinRoom('dave', alice.roomCode, 'dave')).toEqual({ ok: false, error: GAME_IN_PROGRESS });
       const back = rooms.joinRoom('bob-game2', alice.roomCode, 'bob', bob.rejoinToken);
       expect(back.ok && back.value.isGameStarted).toBe(true);
       expect(back.ok && back.value.endTime).toBeGreaterThan(Date.now());
@@ -141,16 +149,98 @@ describe('RoomService', () => {
       expect(rooms.startGame('carol-game').ok).toBe(true);
     });
 
-    it('deletes the room and stops its game loop when the last player leaves mid-game', () => {
+    it('keeps an absent player’s seat for the rest of the game, then deletes the empty room', () => {
       const alice = arrive('alice');
       rooms.startGame('alice-game');
-      expect(worker.isRunning(alice.roomCode)).toBe(true);
       rooms.disconnect('alice-game');
+      jest.advanceTimersByTime(GAME_DURATION_MS - 1);
+      expect(rooms.hasRoom(alice.roomCode)).toBe(true);
+      jest.advanceTimersByTime(1); // game over: the held seat now gets the usual grace period
+      expect(worker.isRunning(alice.roomCode)).toBe(false);
       jest.advanceTimersByTime(RECONNECT_GRACE_MS);
+      expect(rooms.hasRoom(alice.roomCode)).toBe(false);
+    });
+
+    it('lets a player who stepped away mid-game come back any time before the round ends', () => {
+      const alice = arrive('alice');
+      const bob = arrive('bob', alice.roomCode);
+      rooms.startGame('alice-game');
+      rooms.disconnect('bob-game');
+      jest.advanceTimersByTime(GAME_DURATION_MS - 1000);
+      const back = rooms.joinRoom('bob-back', alice.roomCode, 'bob', bob.rejoinToken);
+      expect(back.ok && back.value.isGameStarted).toBe(true);
+      jest.advanceTimersByTime(1000 + RECONNECT_GRACE_MS * 2);
+      expect(names(rooms.playersOf(alice.roomCode))).toEqual(['alice*', 'bob']);
+    });
+
+    it('a second page with the same token takes the seat and names the page that lost it', () => {
+      const alice = arrive('alice');
+      const tab2 = rooms.joinRoom('alice-tab2', alice.roomCode, 'alice', alice.rejoinToken);
+      expect(tab2.ok && tab2.value.displacedSocketId).toBe('alice-game');
+      expect(rooms.startGame('alice-game').ok).toBe(false); // the old page no longer holds it
+      expect(rooms.startGame('alice-tab2').ok).toBe(true);
+    });
+
+    it('Leave removes the player at once and hands ownership on', () => {
+      const alice = arrive('alice');
+      const bob = arrive('bob', alice.roomCode);
+      rooms.startGame('alice-game');
+      expect(rooms.leaveRoom('alice-game')).toEqual({ ok: true, value: { roomCode: alice.roomCode } });
+      expect(names(rooms.playersOf(alice.roomCode))).toEqual(['bob*']);
+      // Leaving is final: the old token no longer finds a seat, and mid-game that means no way in.
+      expect(rooms.joinRoom('alice-again', alice.roomCode, 'alice', alice.rejoinToken).ok).toBe(false);
+      expect(rooms.joinRoom('bob-again', alice.roomCode, 'bob', bob.rejoinToken).ok).toBe(true);
+    });
+
+    it('Leave by the last player deletes the room and stops its loop', () => {
+      const alice = arrive('alice');
+      rooms.startGame('alice-game');
+      rooms.leaveRoom('alice-game');
       expect(rooms.hasRoom(alice.roomCode)).toBe(false);
       expect(worker.isRunning(alice.roomCode)).toBe(false);
       jest.advanceTimersByTime(GAME_DURATION_MS);
-      expect(events).toEqual([]); // no game:end for a room that is gone
+      expect(events.filter((e) => e.type === 'ended')).toEqual([]);
+    });
+
+    it('Leave outside a room is refused', () => {
+      expect(rooms.leaveRoom('nobody')).toEqual({ ok: false, error: 'You are not in a room' });
+    });
+  });
+
+  describe('closing rooms', () => {
+    it('only the owner can close; everyone is told why and the room is gone', () => {
+      const alice = arrive('alice');
+      const bob = arrive('bob', alice.roomCode);
+      rooms.startGame('alice-game');
+      expect(rooms.closeRoom('bob-game')).toEqual({ ok: false, error: 'Only the room owner can close the room' });
+      expect(rooms.closeRoom('alice-game').ok).toBe(true);
+      expect(events).toEqual([{ type: 'closed', roomCode: alice.roomCode, reason: 'The owner closed the room' }]);
+      expect(rooms.hasRoom(alice.roomCode)).toBe(false);
+      expect(worker.isRunning(alice.roomCode)).toBe(false);
+      expect(rooms.joinRoom('b2', alice.roomCode, 'bob', bob.rejoinToken)).toEqual({ ok: false, error: 'Room not found' });
+      expect(rooms.startGame('alice-game').ok).toBe(false); // its seats are gone too
+    });
+
+    it('closes a lobby left idle for 30 minutes, even with players connected', () => {
+      const alice = arrive('alice');
+      jest.advanceTimersByTime(LOBBY_IDLE_MS - 1);
+      expect(rooms.hasRoom(alice.roomCode)).toBe(true);
+      jest.advanceTimersByTime(1);
+      expect(rooms.hasRoom(alice.roomCode)).toBe(false);
+      expect(events).toEqual([{ type: 'closed', roomCode: alice.roomCode, reason: IDLE_CLOSE_REASON }]);
+    });
+
+    it('never closes a room mid-game, and restarts the idle clock after each game and each join', () => {
+      const alice = arrive('alice');
+      jest.advanceTimersByTime(LOBBY_IDLE_MS - 1000);
+      arrive('bob', alice.roomCode); // a join is activity
+      jest.advanceTimersByTime(LOBBY_IDLE_MS - 1000);
+      expect(rooms.hasRoom(alice.roomCode)).toBe(true);
+      rooms.startGame('alice-game');
+      jest.advanceTimersByTime(GAME_DURATION_MS + LOBBY_IDLE_MS - 1);
+      expect(rooms.hasRoom(alice.roomCode)).toBe(true);
+      jest.advanceTimersByTime(1);
+      expect(rooms.hasRoom(alice.roomCode)).toBe(false);
     });
 
     it('a connection that creates a second room gives up its first seat', () => {

@@ -224,6 +224,16 @@
       .btn.ghost:hover {
         background: rgba(255, 255, 255, 0.05);
       }
+      .rejoin-box {
+        margin-bottom: 18px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      .rejoin-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
 
       .help {
         display: flex;
@@ -441,6 +451,10 @@
       <div class="sub">MULTIPLAYER EDITION</div>
 
       <div class="card">
+        <div id="rejoinBox" class="rejoin-box" hidden>
+          <div style="font-weight: 800; margin-bottom: 8px">Your rooms</div>
+          <div id="rejoinList" class="rejoin-list"></div>
+        </div>
         <div style="font-weight: 800; margin-bottom: 12px">
           Choose an action
         </div>
@@ -553,6 +567,11 @@
       import { enterRoom, formIsComplete } from "./src/lib/room-client.js";
       import { seatStore } from "./src/lib/session.js";
 
+      const seats = seatStore(sessionStorage, localStorage);
+      /** Errors after which a remembered seat can never be used again. */
+      const SEAT_GONE = ["Room not found", "This game is in progress"];
+      const seatIsGone = (error) => SEAT_GONE.some((e) => error.startsWith(e));
+
       document.addEventListener("DOMContentLoaded", () => {
         const socket = getSocket();
 
@@ -635,22 +654,76 @@
           continueBtn.textContent =
             mode === "create" ? "Creating..." : "Joining...";
 
+          // A seat this browser already holds in that room is taken back, not doubled.
+          const held = mode === "join" ? seats.find(roomCode) : null;
           const res = await enterRoom(
             socket,
             mode === "create"
               ? { mode: "create", username }
-              : { mode: "join", username, roomCode }
+              : { mode: "join", username, roomCode, rejoinToken: held?.rejoinToken }
           );
           if (res.success) {
-            seatStore(sessionStorage).save(res, username);
+            seats.save(res, held?.username ?? username);
             window.location.replace("./game.html");
             return;
+          }
+          if (held && seatIsGone(res.error)) {
+            seats.forget(roomCode);
+            showRejoinList();
           }
           busy = false;
           showToast(res.error, "error");
           continueBtn.disabled = false;
           continueBtn.textContent = "Continue";
         }
+
+        // "Your rooms": seats this browser still holds, e.g. after closing the tab mid-game.
+        function showRejoinList() {
+          const list = seats.remembered();
+          const box = document.getElementById("rejoinBox");
+          const container = document.getElementById("rejoinList");
+          box.hidden = list.length === 0;
+          container.replaceChildren(
+            ...list.map((seat) => {
+              const btn = document.createElement("button");
+              btn.className = "btn ghost rejoin-btn";
+              btn.dataset.room = seat.roomCode;
+              btn.textContent = `Rejoin ${seat.roomCode} as ${seat.username}`;
+              btn.addEventListener("click", () => rejoin(seat, btn));
+              return btn;
+            })
+          );
+        }
+
+        async function rejoin(seat, btn) {
+          if (busy) return;
+          busy = true;
+          btn.disabled = true;
+          const res = await enterRoom(socket, {
+            mode: "join",
+            roomCode: seat.roomCode,
+            username: seat.username,
+            rejoinToken: seat.rejoinToken,
+          });
+          busy = false;
+          if (res.success) {
+            seats.save(res, seat.username);
+            window.location.replace("./game.html");
+            return;
+          }
+          btn.disabled = false;
+          if (seatIsGone(res.error)) {
+            seats.forget(seat.roomCode);
+            showRejoinList();
+            showToast(
+              res.error.startsWith("Room not found")
+                ? `Room ${seat.roomCode} is closed`
+                : `Your seat in ${seat.roomCode} has expired. ${res.error}.`,
+              "error"
+            );
+          } else showToast(res.error, "error");
+        }
+        showRejoinList();
 
         // Event listeners
         choices.forEach((c) =>

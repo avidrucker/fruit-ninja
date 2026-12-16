@@ -1,5 +1,5 @@
 import { jest } from "@jest/globals";
-import { UNREACHABLE, enterRoom, formIsComplete, stayInRoom } from "../../src/lib/room-client.js";
+import { UNREACHABLE, enterRoom, formIsComplete, roomCommand, stayInRoom } from "../../src/lib/room-client.js";
 
 /** A socket.io client stand-in: records emits and lets the test answer or stay silent. */
 function fakeSocket({ connected = true, answer } = {}) {
@@ -11,7 +11,9 @@ function fakeSocket({ connected = true, answer } = {}) {
     off: (ev, fn) => handlers.set(ev, (handlers.get(ev) ?? []).filter((h) => h !== fn)),
     fire: (ev, ...args) => (handlers.get(ev) ?? []).forEach((fn) => fn(...args)),
     timeout: (ms) => ({
-      emit: (event, payload, cb) => {
+      emit: (event, ...args) => {
+        const cb = args.pop();
+        const payload = args[0];
         sent.push({ event, payload, ms });
         if (answer) queueMicrotask(() => cb(null, answer(event, payload)));
         else setTimeout(() => cb(new Error("timeout")), ms);
@@ -52,6 +54,22 @@ describe("enterRoom", () => {
       success: false,
       error: "Game already started",
     });
+  });
+});
+
+describe("roomCommand", () => {
+  test.each(["leave_room", "close_room"])("sends %s and passes the answer through", async (event) => {
+    const { socket, sent } = fakeSocket({ answer: () => ({ success: true }) });
+    await expect(roomCommand(socket, event)).resolves.toEqual({ success: true });
+    expect(sent.map((m) => m.event)).toEqual([event]);
+  });
+  test("gives up with a clear message when the server never answers", async () => {
+    jest.useFakeTimers();
+    const { socket } = fakeSocket({ connected: false });
+    const result = roomCommand(socket, "leave_room", 100);
+    jest.advanceTimersByTime(100);
+    await expect(result).resolves.toEqual({ success: false, error: UNREACHABLE });
+    jest.useRealTimers();
   });
 });
 

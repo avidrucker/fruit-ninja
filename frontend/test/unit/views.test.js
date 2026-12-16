@@ -35,9 +35,15 @@ describe("podiumHtml", () => {
 });
 
 describe("gameOverHtml", () => {
-  test("only the owner gets the restart button", () => {
+  test("only the owner gets the restart and close buttons", () => {
     expect(gameOverHtml([p("1", "a")], "1", true)).toContain("restart-btn");
+    expect(gameOverHtml([p("1", "a")], "1", true)).toContain("close-room-btn");
     expect(gameOverHtml([p("1", "a")], "1", false)).not.toContain("restart-btn");
+    expect(gameOverHtml([p("1", "a")], "1", false)).not.toContain("close-room-btn");
+  });
+  test("everyone gets a way out of the room", () => {
+    expect(gameOverHtml([p("1", "a")], "1", true)).toContain("leave-btn");
+    expect(gameOverHtml([p("1", "a")], "1", false)).toContain("leave-btn");
   });
 });
 

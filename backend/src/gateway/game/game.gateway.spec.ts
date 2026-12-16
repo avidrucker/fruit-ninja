@@ -1,6 +1,6 @@
 import { GameEventsService } from '../../game/events/game-events.service';
 import { FruitWorkerService } from '../../game/fruit-worker/fruit-worker.service';
-import { RoomService } from '../../game/room/room.service';
+import { RECONNECT_GRACE_MS, RoomService } from '../../game/room/room.service';
 import { GameGateway, GameServer, GameSocket } from './game.gateway';
 
 type Sent = { to: string; event: string; data: unknown };
@@ -8,8 +8,10 @@ type Sent = { to: string; event: string; data: unknown };
 /** Minimal stand-ins that record who was sent what, by socket.io room. */
 function harness() {
   const sent: Sent[] = [];
+  const left: string[] = [];
   const server = {
-    to: (to: string) => ({ emit: (event: string, data: unknown) => sent.push({ to, event, data }) }),
+    to: (to: string) => ({ emit: (event: string, data?: unknown) => sent.push({ to, event, data }) }),
+    in: (target: string) => ({ socketsLeave: (room: string) => left.push(`${target} left ${room}`) }),
   } as unknown as GameServer;
   const socket = (id: string) => {
     const rooms = new Set([id]);
@@ -28,7 +30,7 @@ function harness() {
   const gateway = new GameGateway(events, worker, rooms);
   gateway.server = server;
   gateway.onModuleInit();
-  return { sent, socket, worker, rooms, gateway, events };
+  return { sent, left, socket, worker, rooms, gateway, events };
 }
 
 describe('GameGateway', () => {
@@ -71,9 +73,10 @@ describe('GameGateway', () => {
   });
 
   it('announces a newcomer to the others, but not a returning player', () => {
-    const { ack } = create('a');
+    const { s, ack } = create('a');
     if (!ack.success) throw new Error();
     h.gateway.handleJoinRoom(h.socket('b'), { roomCode: ack.roomCode, username: 'bob' });
+    h.gateway.handleDisconnect(s); // a refresh: the old page is gone before the new one rejoins
     h.gateway.handleJoinRoom(h.socket('a2'), { roomCode: ack.roomCode, rejoinToken: ack.rejoinToken });
     expect(h.sent.map((m) => `${m.to} ${m.event}`)).toEqual([`${ack.roomCode} except b players:update`]);
   });
@@ -140,6 +143,41 @@ describe('GameGateway', () => {
     expect(h.sent).toEqual([{ to: 'AAAAAA', event: 'fruits:update', data: { fruits: [] } }]);
   });
 
+  it('leave_room gives up the seat at once and leaves the socket.io room', () => {
+    const { s, ack } = create('a');
+    if (!ack.success) throw new Error();
+    const b = h.socket('b');
+    h.gateway.handleJoinRoom(b, { roomCode: ack.roomCode, username: 'bob' });
+    h.sent.length = 0;
+    expect(h.gateway.handleLeaveRoom(b)).toEqual({ success: true });
+    expect([...b.rooms]).toEqual(['b']);
+    expect(h.sent.map((m) => `${m.to} ${m.event}`)).toEqual([`${ack.roomCode} players:update`]);
+    expect(h.gateway.handleLeaveRoom(b)).toEqual({ success: false, error: 'You are not in a room' });
+    expect(h.rooms.playersOf(ack.roomCode).map((p) => p.username)).toEqual(['a']);
+    void s;
+  });
+
+  it('close_room tells the room why and empties the socket.io room', () => {
+    const { s, ack } = create('a');
+    if (!ack.success) throw new Error();
+    const b = h.socket('b');
+    h.gateway.handleJoinRoom(b, { roomCode: ack.roomCode, username: 'bob' });
+    expect(h.gateway.handleCloseRoom(b)).toEqual({ success: false, error: 'Only the room owner can close the room' });
+    h.sent.length = 0;
+    expect(h.gateway.handleCloseRoom(s)).toEqual({ success: true });
+    expect(h.sent).toEqual([{ to: ack.roomCode, event: 'room:closed', data: { reason: 'The owner closed the room' } }]);
+    expect(h.left).toEqual([`${ack.roomCode} left ${ack.roomCode}`]);
+  });
+
+  it('tells a page whose seat was taken by another tab of the same player', () => {
+    const { ack } = create('a');
+    if (!ack.success) throw new Error();
+    h.sent.length = 0;
+    h.gateway.handleJoinRoom(h.socket('a-tab2'), { roomCode: ack.roomCode, rejoinToken: ack.rejoinToken });
+    expect(h.sent.map((m) => `${m.to} ${m.event}`)).toEqual(['a seat:moved']);
+    expect(h.left).toEqual([`a left ${ack.roomCode}`]);
+  });
+
   it('a disconnect starts the grace period instead of removing at once', () => {
     const { ack } = create('a');
     if (!ack.success) throw new Error();
@@ -148,7 +186,7 @@ describe('GameGateway', () => {
     h.sent.length = 0;
     h.gateway.handleDisconnect(b);
     expect(h.sent).toEqual([]);
-    jest.runOnlyPendingTimers();
+    jest.advanceTimersByTime(RECONNECT_GRACE_MS);
     expect(h.sent.map((m) => m.event)).toEqual(['players:update']);
   });
 });

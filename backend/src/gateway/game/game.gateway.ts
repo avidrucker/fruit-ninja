@@ -51,7 +51,12 @@ export class GameGateway implements OnGatewayDisconnect, OnModuleInit, OnModuleD
       this.roomService.events$.subscribe((event) => {
         if (event.type === 'roster')
           this.server.to(event.roomCode).emit('players:update', { players: event.players });
-        else this.server.to(event.roomCode).emit('game:end', { leaderboard: event.leaderboard });
+        else if (event.type === 'ended')
+          this.server.to(event.roomCode).emit('game:end', { leaderboard: event.leaderboard });
+        else {
+          this.server.to(event.roomCode).emit('room:closed', { reason: event.reason });
+          this.server.in(event.roomCode).socketsLeave(event.roomCode);
+        }
       }),
     ];
   }
@@ -90,7 +95,11 @@ export class GameGateway implements OnGatewayDisconnect, OnModuleInit, OnModuleD
     );
     if (!result.ok) return { success: false, error: result.error };
 
-    const { isNewPlayer, ...seat } = result.value;
+    const { isNewPlayer, displacedSocketId, ...seat } = result.value;
+    if (displacedSocketId) {
+      this.server.to(displacedSocketId).emit('seat:moved');
+      this.server.in(displacedSocketId).socketsLeave(seat.roomCode);
+    }
     this.enterSocketRoom(client, seat.roomCode);
     if (isNewPlayer)
       client.to(seat.roomCode).emit('players:update', { players: seat.players });
@@ -107,6 +116,20 @@ export class GameGateway implements OnGatewayDisconnect, OnModuleInit, OnModuleD
       leaderboard: this.roomService.playersOf(roomCode),
     });
     return { success: true, endTime };
+  }
+
+  @SubscribeMessage('leave_room')
+  handleLeaveRoom(client: GameSocket): Ack {
+    const result = this.roomService.leaveRoom(client.id);
+    if (!result.ok) return { success: false, error: result.error };
+    void client.leave(result.value.roomCode);
+    return { success: true };
+  }
+
+  @SubscribeMessage('close_room')
+  handleCloseRoom(client: GameSocket): Ack {
+    const result = this.roomService.closeRoom(client.id);
+    return result.ok ? { success: true } : { success: false, error: result.error };
   }
 
   @SubscribeMessage('slice')
