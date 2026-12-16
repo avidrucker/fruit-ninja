@@ -28,9 +28,12 @@ describe("submitForm: joining", () => {
     expect(seats.load()).toMatchObject({ roomCode: "ABC123", username: "carol" });
   });
 
-  test.each(["Room not found", IN_PROGRESS])("forgets a held seat the server says is gone (%s)", async (error) => {
+  test.each([
+    ["room-not-found", "Room not found"],
+    ["game-in-progress", IN_PROGRESS],
+  ])("forgets a held seat the server says is gone (%s)", async (code, error) => {
     holdSeat("ABC123");
-    const { socket } = fakeSocket({ answer: () => ({ success: false, error }) });
+    const { socket } = fakeSocket({ answer: () => ({ success: false, code, error }) });
     const result = await submitForm(socket, seats, { mode: "join", username: "bob", roomCode: "ABC123" });
     expect(result).toEqual({ ok: false, message: error, forgot: true });
     expect(seats.find("ABC123")).toBeNull();
@@ -38,7 +41,7 @@ describe("submitForm: joining", () => {
 
   test("keeps a held seat through a temporary failure (server unreachable)", async () => {
     holdSeat("ABC123");
-    const { socket } = fakeSocket({ answer: () => ({ success: false, error: UNREACHABLE }) });
+    const { socket } = fakeSocket({ answer: () => ({ success: false, code: "unreachable", error: UNREACHABLE }) });
     const result = await submitForm(socket, seats, { mode: "join", username: "bob", roomCode: "ABC123" });
     expect(result).toEqual({ ok: false, message: UNREACHABLE, forgot: false });
     expect(seats.find("ABC123")).not.toBeNull();
@@ -46,7 +49,7 @@ describe("submitForm: joining", () => {
 
   test("a newcomer's refusal forgets nothing", async () => {
     holdSeat("ZZZ999");
-    const { socket } = fakeSocket({ answer: () => ({ success: false, error: "Room not found" }) });
+    const { socket } = fakeSocket({ answer: () => ({ success: false, code: "room-not-found", error: "Room not found" }) });
     const result = await submitForm(socket, seats, { mode: "join", username: "bob", roomCode: "ABC123" });
     expect(result.forgot).toBe(false);
     expect(seats.find("ZZZ999")).not.toBeNull();
@@ -75,19 +78,19 @@ describe("rejoinSeat", () => {
   });
 
   test("a closed room is explained and forgotten", async () => {
-    const { socket } = fakeSocket({ answer: () => ({ success: false, error: "Room not found" }) });
+    const { socket } = fakeSocket({ answer: () => ({ success: false, code: "room-not-found", error: "Room not found" }) });
     expect(await rejoinSeat(socket, seats, seat)).toEqual({ ok: false, forgot: true, message: "Room ABC123 is closed" });
     expect(seats.remembered()).toEqual([]);
   });
 
   test("an expired seat mid-game is explained and forgotten", async () => {
-    const { socket } = fakeSocket({ answer: () => ({ success: false, error: IN_PROGRESS }) });
+    const { socket } = fakeSocket({ answer: () => ({ success: false, code: "game-in-progress", error: IN_PROGRESS }) });
     const result = await rejoinSeat(socket, seats, seat);
     expect(result).toEqual({ ok: false, forgot: true, message: `Your seat in ABC123 has expired. ${IN_PROGRESS}.` });
   });
 
   test("an unreachable server keeps the seat for another try", async () => {
-    const { socket } = fakeSocket({ answer: () => ({ success: false, error: UNREACHABLE }) });
+    const { socket } = fakeSocket({ answer: () => ({ success: false, code: "unreachable", error: UNREACHABLE }) });
     expect(await rejoinSeat(socket, seats, seat)).toEqual({ ok: false, forgot: false, message: UNREACHABLE });
     expect(seats.remembered()).toHaveLength(1);
   });
@@ -95,12 +98,13 @@ describe("rejoinSeat", () => {
 
 describe("small helpers", () => {
   test.each([
-    ["Room not found", true],
-    [IN_PROGRESS, true],
-    [UNREACHABLE, false],
-    ["Please enter a name", false],
-  ])("seatIsGone(%p) is %p", (error, gone) => {
-    expect(seatIsGone(error)).toBe(gone);
+    ["room-not-found", true],
+    ["game-in-progress", true],
+    ["unreachable", false],
+    ["invalid-name", false],
+    ["not-in-room", false],
+  ])("seatIsGone(%p) is %p", (code, gone) => {
+    expect(seatIsGone(code)).toBe(gone);
   });
   test("rejoinLabel names the room and the player", () => {
     expect(rejoinLabel({ roomCode: "ABC123", username: "bob", playerId: "p", rejoinToken: "t" })).toBe("Rejoin ABC123 as bob");

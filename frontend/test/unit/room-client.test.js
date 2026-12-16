@@ -26,13 +26,14 @@ describe("enterRoom", () => {
     const { socket } = fakeSocket({ connected: false });
     const result = enterRoom(socket, { mode: "create", username: "alice" }, 100);
     jest.advanceTimersByTime(100);
-    await expect(result).resolves.toEqual({ success: false, error: UNREACHABLE });
+    await expect(result).resolves.toEqual({ success: false, code: "unreachable", error: UNREACHABLE });
   });
 
   test("passes the server's refusal through", async () => {
-    const { socket } = fakeSocket({ answer: () => ({ success: false, error: "Game already started" }) });
+    const { socket } = fakeSocket({ answer: () => ({ success: false, code: "game-in-progress", error: "Game already started" }) });
     await expect(enterRoom(socket, { mode: "join", username: "b", roomCode: "ABC123" })).resolves.toEqual({
       success: false,
+      code: "game-in-progress",
       error: "Game already started",
     });
   });
@@ -49,7 +50,7 @@ describe("roomCommand", () => {
     const { socket } = fakeSocket({ connected: false });
     const result = roomCommand(socket, "leave_room", 100);
     jest.advanceTimersByTime(100);
-    await expect(result).resolves.toEqual({ success: false, error: UNREACHABLE });
+    await expect(result).resolves.toEqual({ success: false, code: "unreachable", error: UNREACHABLE });
   });
 });
 
@@ -78,12 +79,12 @@ describe("stayInRoom", () => {
 
   test("reports a lost seat (room gone) but not a temporary outage", async () => {
     const onLost = jest.fn();
-    const gone = fakeSocket({ answer: () => ({ success: false, error: "Room not found" }) });
+    const gone = fakeSocket({ answer: () => ({ success: false, code: "room-not-found", error: "Room not found" }) });
     stayInRoom(gone.socket, saved, { onSeat: jest.fn(), onLost });
     await flush();
     expect(onLost).toHaveBeenCalledWith("Room not found");
 
-    const silent = fakeSocket({ answer: () => ({ success: false, error: UNREACHABLE }) });
+    const silent = fakeSocket({ answer: () => ({ success: false, code: "unreachable", error: UNREACHABLE }) });
     const onLost2 = jest.fn();
     stayInRoom(silent.socket, saved, { onSeat: jest.fn(), onLost: onLost2 });
     await flush();
@@ -109,6 +110,7 @@ describe("formIsComplete", () => {
     [{ mode: "join", username: "alice", roomCode: "abc123" }, true],
     [{ mode: "join", username: "alice", roomCode: "ABCD" }, false],
     [{ mode: "join", username: "alice", roomCode: "ABC1234" }, false],
+    [{ mode: "join", username: "alice", roomCode: " abc123 " }, true], // spaces around a pasted code
   ])("%p → %p", (form, ok) => {
     expect(formIsComplete(form)).toBe(ok);
   });

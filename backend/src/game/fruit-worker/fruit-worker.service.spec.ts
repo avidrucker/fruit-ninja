@@ -68,6 +68,23 @@ describe('FruitWorkerService', () => {
     expect(worker.sliceFruit('AAAAAA', 'f')).toBe(0);
   });
 
+  it('slices the fruit that was hit and leaves the others in play', () => {
+    worker.startGameForRoom('AAAAAA');
+    worker.addFruit('AAAAAA', fruit('a', 5));
+    worker.addFruit('AAAAAA', fruit('b', 20));
+    expect(worker.sliceFruit('AAAAAA', 'b')).toBe(20);
+    expect(worker.getFruits('AAAAAA').map((f) => f.id)).toEqual(['a']);
+  });
+
+  it('shutting down stops every room loop and leaves no timer behind', () => {
+    worker.startGameForRoom('AAAAAA');
+    worker.startGameForRoom('BBBBBB');
+    worker.onModuleDestroy();
+    expect(jest.getTimerCount()).toBe(0);
+    jest.advanceTimersByTime(TICK_MS * 5);
+    expect(updates).toEqual([]);
+  });
+
   it('gives nothing for unknown rooms or fruits', () => {
     expect(worker.sliceFruit('NOPE00', 'f')).toBe(0);
     worker.startGameForRoom('AAAAAA');

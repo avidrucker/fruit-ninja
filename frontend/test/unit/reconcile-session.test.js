@@ -46,6 +46,38 @@ describe("seatStore", () => {
     expect(store.remembered().map((s) => [s.roomCode, s.rejoinToken])).toEqual([["AAAAAA", "newer"], ["BBBBBB", "t-BBBBBB"]]);
   });
 
+  test("lists newest first even when another tab wrote the list in a different order", () => {
+    const entry = (roomCode, savedAt) => ({ roomCode, playerId: "p", rejoinToken: "t", username: "u", savedAt });
+    browser.setItem("fruitNinja.seats", JSON.stringify([entry("OLDEST", 1), entry("NEWEST", 900), entry("MIDDLE", 500)]));
+    expect(store.remembered().map((s) => s.roomCode)).toEqual(["NEWEST", "MIDDLE", "OLDEST"]);
+  });
+
+  test("remembers at most ten rooms, dropping the oldest", () => {
+    for (let i = 0; i < 12; i++) {
+      clock += 1;
+      store.save(seat(`ROOM${String(i).padStart(2, "0")}`), "u");
+    }
+    const rooms = store.remembered().map((s) => s.roomCode);
+    expect(rooms).toHaveLength(10);
+    expect(rooms[0]).toBe("ROOM11");
+    expect(rooms).not.toContain("ROOM00");
+    expect(rooms).not.toContain("ROOM01");
+  });
+
+  test("forgetting one room keeps the others, even when this tab holds no seat", () => {
+    store.save(seat("AAAAAA"), "a");
+    store.save(seat("BBBBBB"), "b");
+    const otherTab = seatStore(memory(), browser, () => clock);
+    otherTab.forget("AAAAAA");
+    expect(otherTab.remembered().map((s) => s.roomCode)).toEqual(["BBBBBB"]);
+  });
+
+  test("remembers a seat for most of a day", () => {
+    store.save(seat("ABC123"), "alice");
+    clock += 23 * 60 * 60 * 1000;
+    expect(store.find("ABC123")).not.toBeNull();
+  });
+
   test("forgets seats after a day", () => {
     store.save(seat("ABC123"), "alice");
     clock += REMEMBER_MS;
@@ -63,7 +95,15 @@ describe("seatStore", () => {
     expect(store.remembered()).toEqual([]);
   });
 
-  test.each(["not json", "null", "{}", "[1, {}]", JSON.stringify({ roomCode: "ABC123" })])(
+  test.each([
+    "not json",
+    "null",
+    "{}",
+    "[1, {}]",
+    JSON.stringify({ roomCode: "ABC123" }),
+    JSON.stringify([{ savedAt: 1000 }]), // dated, but not a seat
+    JSON.stringify([{ roomCode: "ABC123", playerId: "p", rejoinToken: "t", username: "u" }]), // a seat with no date
+  ])(
     "treats corrupt storage %p as no seat",
     (raw) => {
       tab.setItem("fruitNinja.seat", raw);

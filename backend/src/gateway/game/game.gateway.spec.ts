@@ -56,7 +56,7 @@ describe('GameGateway', () => {
   it.each([undefined, null, 'x', {}, { username: '' }, { username: 42 }])(
     'refuses create_room with a bad payload %p',
     (payload) => {
-      expect(h.gateway.handleCreateRoom(h.socket('s'), payload)).toEqual({ success: false, error: 'Please enter a name' });
+      expect(h.gateway.handleCreateRoom(h.socket('s'), payload)).toEqual({ success: false, code: 'invalid-name', error: 'Please enter a name' });
     },
   );
 
@@ -152,7 +152,7 @@ describe('GameGateway', () => {
     expect(h.gateway.handleLeaveRoom(b)).toEqual({ success: true });
     expect([...b.rooms]).toEqual(['b']);
     expect(h.sent.map((m) => `${m.to} ${m.event}`)).toEqual([`${ack.roomCode} players:update`]);
-    expect(h.gateway.handleLeaveRoom(b)).toEqual({ success: false, error: 'You are not in a room' });
+    expect(h.gateway.handleLeaveRoom(b)).toEqual({ success: false, code: 'not-in-room', error: 'You are not in a room' });
     expect(h.rooms.playersOf(ack.roomCode).map((p) => p.username)).toEqual(['a']);
     void s;
   });
@@ -162,7 +162,7 @@ describe('GameGateway', () => {
     if (!ack.success) throw new Error();
     const b = h.socket('b');
     h.gateway.handleJoinRoom(b, { roomCode: ack.roomCode, username: 'bob' });
-    expect(h.gateway.handleCloseRoom(b)).toEqual({ success: false, error: 'Only the room owner can close the room' });
+    expect(h.gateway.handleCloseRoom(b)).toEqual({ success: false, code: 'not-owner', error: 'Only the room owner can close the room' });
     h.sent.length = 0;
     expect(h.gateway.handleCloseRoom(s)).toEqual({ success: true });
     expect(h.sent).toEqual([{ to: ack.roomCode, event: 'room:closed', data: { reason: 'The owner closed the room' } }]);
@@ -176,6 +176,12 @@ describe('GameGateway', () => {
     h.gateway.handleJoinRoom(h.socket('a-tab2'), { roomCode: ack.roomCode, rejoinToken: ack.rejoinToken });
     expect(h.sent.map((m) => `${m.to} ${m.event}`)).toEqual(['a seat:moved']);
     expect(h.left).toEqual([`a left ${ack.roomCode}`]);
+  });
+
+  it('after shutdown it relays nothing more', () => {
+    h.gateway.onModuleDestroy();
+    h.events.broadcastFruits({ roomCode: 'AAAAAA', fruits: [] });
+    expect(h.sent).toEqual([]);
   });
 
   it('a disconnect starts the grace period instead of removing at once', () => {

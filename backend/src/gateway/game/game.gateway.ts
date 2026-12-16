@@ -20,9 +20,18 @@ import {
 import type {
   Ack,
   ClientToServerEvents,
+  Refusal,
+  RefusalCode,
   Seat,
   ServerToClientEvents,
 } from '../../shared/protocol';
+
+/** A failed parse or room operation, as the client receives it. */
+const refuse = ({ code, error }: { code: RefusalCode; error: string }): Refusal => ({
+  success: false,
+  code,
+  error,
+});
 
 export type GameServer = Server<ClientToServerEvents, ServerToClientEvents>;
 export type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
@@ -73,7 +82,7 @@ export class GameGateway implements OnGatewayDisconnect, OnModuleInit, OnModuleD
   @SubscribeMessage('create_room')
   handleCreateRoom(client: GameSocket, payload: unknown): Ack<Seat> {
     const username = parseUsername(field(payload, 'username'));
-    if (!username.ok) return { success: false, error: username.error };
+    if (!username.ok) return refuse(username);
     const seat = this.roomService.createRoom(client.id, username.value);
     this.enterSocketRoom(client, seat.roomCode);
     return { success: true, ...seat };
@@ -82,11 +91,11 @@ export class GameGateway implements OnGatewayDisconnect, OnModuleInit, OnModuleD
   @SubscribeMessage('join_room')
   handleJoinRoom(client: GameSocket, payload: unknown): Ack<Seat> {
     const code = parseRoomCode(field(payload, 'roomCode'));
-    if (!code.ok) return { success: false, error: code.error };
+    if (!code.ok) return refuse(code);
     const token = parseOptionalToken(field(payload, 'rejoinToken'));
     const username = parseUsername(field(payload, 'username'));
     // A returning player is known by token; only a new one needs a valid name.
-    if (!username.ok && !token) return { success: false, error: username.error };
+    if (!username.ok && !token) return refuse(username);
 
     const result = this.roomService.joinRoom(
       client.id,
@@ -94,7 +103,7 @@ export class GameGateway implements OnGatewayDisconnect, OnModuleInit, OnModuleD
       username.ok ? username.value : '',
       token,
     );
-    if (!result.ok) return { success: false, error: result.error };
+    if (!result.ok) return refuse(result);
 
     const { isNewPlayer, displacedSocketId, ...seat } = result.value;
     if (displacedSocketId) {
@@ -110,7 +119,7 @@ export class GameGateway implements OnGatewayDisconnect, OnModuleInit, OnModuleD
   @SubscribeMessage('start_game')
   handleStartGame(client: GameSocket): Ack<{ endTime: number }> {
     const result = this.roomService.startGame(client.id);
-    if (!result.ok) return { success: false, error: result.error };
+    if (!result.ok) return refuse(result);
     const { roomCode, endTime } = result.value;
     this.server.to(roomCode).emit('game_started', { endTime });
     this.server.to(roomCode).emit('leaderboard:update', {
@@ -122,7 +131,7 @@ export class GameGateway implements OnGatewayDisconnect, OnModuleInit, OnModuleD
   @SubscribeMessage('leave_room')
   handleLeaveRoom(client: GameSocket): Ack {
     const result = this.roomService.leaveRoom(client.id);
-    if (!result.ok) return { success: false, error: result.error };
+    if (!result.ok) return refuse(result);
     void client.leave(result.value.roomCode);
     return { success: true };
   }
@@ -130,7 +139,7 @@ export class GameGateway implements OnGatewayDisconnect, OnModuleInit, OnModuleD
   @SubscribeMessage('close_room')
   handleCloseRoom(client: GameSocket): Ack {
     const result = this.roomService.closeRoom(client.id);
-    return result.ok ? { success: true } : { success: false, error: result.error };
+    return result.ok ? { success: true } : refuse(result);
   }
 
   @SubscribeMessage('slice')

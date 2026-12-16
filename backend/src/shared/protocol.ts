@@ -24,9 +24,27 @@ export interface FruitView {
   score: number;
 }
 
-export type Ack<T extends object = object> =
-  | ({ success: true } & T)
-  | { success: false; error: string };
+/**
+ * Why a request was refused. Clients decide on `code`; `error` is the text to show. Keeping the
+ * decision off the text means rewording a message can never change what a client does.
+ * `unreachable` is the client's own: the server never answered.
+ */
+export type RefusalCode =
+  | 'invalid-name'
+  | 'room-not-found'
+  | 'game-in-progress'
+  | 'not-in-room'
+  | 'not-owner'
+  | 'already-running'
+  | 'unreachable';
+
+export interface Refusal {
+  success: false;
+  code: RefusalCode;
+  error: string;
+}
+
+export type Ack<T extends object = object> = ({ success: true } & T) | Refusal;
 
 /** What a client gets back when it creates or joins: who it is, and how to come back. */
 export interface Seat {

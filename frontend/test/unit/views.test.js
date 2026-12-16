@@ -18,9 +18,24 @@ describe("leaderboardHtml", () => {
   test("ranks in the given order", () => {
     expect(leaderboardHtml([p("1", "a"), p("2", "b")], "x").match(/#\d/g)).toEqual(["#1", "#2"]);
   });
+  test("marks the owner's row, and joins rows with nothing in between", () => {
+    const html = leaderboardHtml([p("1", "a", 5, true), p("2", "b", 3)], "x");
+    expect(html.startsWith('<div class="leaderboard-item owner">')).toBe(true);
+    expect(html).toContain('</div><div class="leaderboard-item">');
+  });
 });
 
 describe("podiumHtml", () => {
+  test("gives each place its medal and its block number", () => {
+    const html = podiumHtml([p("1", "gold"), p("2", "silver"), p("3", "bronze")]);
+    for (const [cls, medal, block, name] of [["first", "👑", "1", "gold"], ["second", "🥈", "2", "silver"], ["third", "🥉", "3", "bronze"]]) {
+      const place = html.split(`podium-place ${cls}`)[1].split("podium-place")[0];
+      expect(place).toContain(`<div class="crown">${medal}</div>`);
+      expect(place).toContain(`<div class="name">${name}</div>`);
+      expect(place).toContain(`<div class="podium-block">${block}</div>`);
+    }
+  });
+
   test("renders an empty leaderboard without throwing", () => {
     expect(podiumHtml([])).toBe('<div class="podium"></div>');
   });
@@ -40,6 +55,10 @@ describe("gameOverHtml", () => {
     expect(gameOverHtml([p("1", "a")], "1", true)).toContain("close-room-btn");
     expect(gameOverHtml([p("1", "a")], "1", false)).not.toContain("restart-btn");
     expect(gameOverHtml([p("1", "a")], "1", false)).not.toContain("close-room-btn");
+  });
+  test("other players are told they are waiting for the owner", () => {
+    expect(gameOverHtml([p("1", "a")], "1", false)).toContain("Waiting for the owner to start a new game");
+    expect(gameOverHtml([p("1", "a")], "1", true)).not.toContain("Waiting for the owner");
   });
   test("everyone gets a way out of the room", () => {
     expect(gameOverHtml([p("1", "a")], "1", true)).toContain("leave-btn");

@@ -4,7 +4,9 @@ suite: backend-unit
 break: x is rounded every tick (the original bug)
 kill: stepFruits keeps sub-unit sideways drift instead of rounding it away
 kill: stepFruits bounces off the left and right walls
+kill: stepFruits moves sideways by drift times speed
 note: the second kill line was added after the first run (rounding also pins a fruit at x = radius, so it never bounces); it was not predicted
+note: kill lines marked (later test) name tests written after this break was first predicted; they were added by reading those tests, before this version was run (moves sideways by drift times speed)
 
 diff --git a/backend/src/game/fruit-physics.ts b/backend/src/game/fruit-physics.ts
 index 939b1af..6df406e 100644

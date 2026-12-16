@@ -56,6 +56,31 @@ describe('spawnFruit', () => {
     }
   });
 
+  it('keeps size, drift and speed in the ranges the game is tuned for', () => {
+    const grid = [0, 0.25, 0.5, 0.75, 0.999];
+    for (const t of grid)
+      for (const r of grid) {
+        const type = pickFruitType(() => t);
+        const f = spawnFruit(seq(t, r, r, r, r), () => 'id');
+        expect(f.name).toBe(type.name);
+        expect(f.y).toBe(0);
+        expect(f.radius).toBeGreaterThanOrEqual(type.radius * 0.7 - 1e-9);
+        expect(f.radius).toBeLessThanOrEqual(type.radius * 1.3);
+        expect(Math.abs(f.dx)).toBeLessThanOrEqual(0.15);
+        expect(f.speed).toBeGreaterThanOrEqual(1);
+        expect(f.speed).toBeLessThan(2);
+      }
+  });
+
+  it('draws size, position, drift and speed from the random source in that order', () => {
+    // type 0 → Apple (radius 6); then radius factor, x, dx, speed.
+    const f = spawnFruit(seq(0, 1, 1, 1, 0.5), () => 'id');
+    expect(f.radius).toBeCloseTo(6 * 1.3);
+    expect(f.x).toBeCloseTo(FIELD_SIZE - 6 * 1.3); // rng 1 puts it against the right wall
+    expect(f.dx).toBeCloseTo(0.15);
+    expect(f.speed).toBeCloseTo(1.5);
+  });
+
   it('uses the id factory', () => {
     expect(spawnFruit(() => 0.5, () => 'abc').id).toBe('abc');
   });
@@ -77,6 +102,11 @@ describe('stepFruits', () => {
     let fruits = [fruit({ x: 50, dx: 0.1, speed: 1 })];
     for (let i = 0; i < 10; i++) fruits = stepFruits(fruits);
     expect(fruits[0].x).toBeCloseTo(51);
+  });
+
+  it('moves sideways by drift times speed', () => {
+    const [f] = stepFruits([fruit({ x: 50, dx: 0.1, speed: 2 })]);
+    expect(f.x).toBeCloseTo(50.2);
   });
 
   it('bounces off the left and right walls', () => {

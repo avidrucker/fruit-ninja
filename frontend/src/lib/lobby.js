@@ -5,11 +5,12 @@ import { enterRoom } from "./room-client.js";
 /** @typedef {import('./session.js').SavedSeat} SavedSeat */
 /** @typedef {{ ok: true } | { ok: false, message: string, forgot: boolean }} LobbyResult */
 
-/** Refusals after which a remembered seat can never be used again. */
-const SEAT_GONE = ["Room not found", "This game is in progress"];
-
-/** @param {string} error */
-export const seatIsGone = (error) => SEAT_GONE.some((e) => error.startsWith(e));
+/**
+ * Whether a refusal means a remembered seat can never be used again: the room is gone, or the
+ * seat expired and the round is running. Other refusals (an unreachable server) are temporary.
+ * @param {import('./protocol.js').RefusalCode} code
+ */
+export const seatIsGone = (code) => code === "room-not-found" || code === "game-in-progress";
 
 /** @param {SavedSeat} seat */
 export const rejoinLabel = (seat) => `Rejoin ${seat.roomCode} as ${seat.username}`;
@@ -42,7 +43,7 @@ export async function submitForm(socket, seats, form) {
     seats.save(res, held?.username ?? username);
     return { ok: true };
   }
-  const forgot = Boolean(held) && seatIsGone(res.error);
+  const forgot = Boolean(held) && seatIsGone(res.code);
   if (forgot) seats.forget(roomCode);
   return { ok: false, message: res.error, forgot };
 }
@@ -63,12 +64,12 @@ export async function rejoinSeat(socket, seats, seat) {
     seats.save(res, seat.username);
     return { ok: true };
   }
-  if (!seatIsGone(res.error)) return { ok: false, message: res.error, forgot: false };
+  if (!seatIsGone(res.code)) return { ok: false, message: res.error, forgot: false };
   seats.forget(seat.roomCode);
   return {
     ok: false,
     forgot: true,
-    message: res.error.startsWith("Room not found")
+    message: res.code === "room-not-found"
       ? `Room ${seat.roomCode} is closed`
       : `Your seat in ${seat.roomCode} has expired. ${res.error}.`,
   };

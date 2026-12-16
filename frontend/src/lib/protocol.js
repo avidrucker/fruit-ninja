@@ -12,4 +12,6 @@
  */
 /** @typedef {import('../../../backend/src/shared/protocol').Ack<Seat>} SeatAck */
 /** @typedef {import('../../../backend/src/shared/protocol').Ack} PlainAck */
+/** @typedef {import('../../../backend/src/shared/protocol').Refusal} Refusal */
+/** @typedef {import('../../../backend/src/shared/protocol').RefusalCode} RefusalCode */
 export {};

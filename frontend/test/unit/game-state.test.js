@@ -19,6 +19,30 @@ const ended = { type: "ended", leaderboard: [p("bob", false, 9), p(ME, true, 4)]
 /** The end-of-round message for a room where `ownerId` owns it, so fixtures never contradict the roster. */
 const endedOwnedBy = (ownerId) => ({ type: "ended", leaderboard: [p("bob", ownerId === "bob", 9), p(ME, ownerId === ME, 4)] });
 
+describe("before the server answers", () => {
+  test("shows an empty lobby: no roster, no scores, no dialog, no timer", () => {
+    const v = view(initialState(ME));
+    expect(v).toMatchObject({ showWaitingRoom: true, showGameUI: false, rendererRunning: false, modal: null, endTime: null, score: 0 });
+    expect(v.roster).toEqual([]);
+    expect(v.leaderboardHtml).toBe("");
+  });
+});
+
+describe("what each phase shows", () => {
+  test.each([
+    // phase reached by these events → waiting room, game area, renderer
+    ["lobby", [{ type: "seat", seat: seat() }], [true, false, false]],
+    ["playing", [{ type: "seat", seat: seat() }, started], [false, true, true]],
+    ["over", [{ type: "seat", seat: seat() }, started, ended], [false, true, false]],
+    ["moved", [{ type: "seat", seat: seat() }, { type: "moved" }], [false, false, false]],
+    ["gone", [{ type: "seat", seat: seat() }, { type: "left" }], [false, false, false]],
+  ])("%s", (phase, events, [waiting, gameUI, renderer]) => {
+    const { s, v } = run(...events);
+    expect(s.phase).toBe(phase);
+    expect([v.showWaitingRoom, v.showGameUI, v.rendererRunning]).toEqual([waiting, gameUI, renderer]);
+  });
+});
+
 describe("joining", () => {
   test("shows the lobby once the seat is confirmed, with this player marked", () => {
     const { s, v } = run({ type: "seat", seat: seat() });
@@ -74,6 +98,19 @@ describe("rounds", () => {
     );
     expect(s.score).toBe(0);
     expect(types).toEqual(["startRenderer", "scoreChanged", "stopRenderer", "startRenderer", "scoreChanged"]);
+  });
+
+  test("a reconnect mid-round keeps the score and the running renderer", () => {
+    const running = seat({ isGameStarted: true, endTime: 1000 });
+    const { s, types } = run({ type: "seat", seat: seat() }, started, { type: "score", playerId: ME, total: 12 }, { type: "seat", seat: running });
+    expect(s.score).toBe(12);
+    expect(types.filter((t) => t === "startRenderer")).toHaveLength(1);
+  });
+
+  test("shows the room's live leaderboard, marking this player", () => {
+    const { v } = run({ type: "seat", seat: seat() }, started, { type: "leaderboard", leaderboard: [p("bob", false, 9), p(ME, true, 4)] });
+    expect(v.leaderboardHtml).toContain(">bob<");
+    expect(v.leaderboardHtml.match(/current-player/g)).toHaveLength(1);
   });
 
   test("only this player's score updates count", () => {
@@ -143,9 +180,15 @@ describe("another tab took the seat", () => {
 describe("leaveOutcome", () => {
   test("left on success, and when the server says we are already out", () => {
     expect(leaveOutcome({ success: true })).toEqual({ type: "left" });
-    expect(leaveOutcome({ success: false, error: "You are not in a room" })).toEqual({ type: "left" });
+    expect(leaveOutcome({ success: false, code: "not-in-room", error: "You are not in a room" })).toEqual({ type: "left" });
   });
   test("other errors are shown, not treated as leaving", () => {
-    expect(leaveOutcome({ success: false, error: "boom" })).toEqual({ type: "error", message: "boom" });
+    expect(leaveOutcome({ success: false, code: "unreachable", error: "boom" })).toEqual({ type: "error", message: "boom" });
+  });
+  test("decides on the code, not the wording", () => {
+    expect(leaveOutcome({ success: false, code: "unreachable", error: "You are not in a room" })).toEqual({
+      type: "error",
+      message: "You are not in a room",
+    });
   });
 });

@@ -60,7 +60,7 @@ describe('RoomService', () => {
     });
 
     it('rejects unknown rooms', () => {
-      expect(rooms.joinRoom('s', 'ZZZZZZ', 'bob')).toEqual({ ok: false, error: 'Room not found' });
+      expect(rooms.joinRoom('s', 'ZZZZZZ', 'bob')).toEqual({ ok: false, code: 'room-not-found', error: 'Room not found' });
     });
 
     it('lets a new player join in the lobby and tells the caller they are new', () => {
@@ -75,6 +75,25 @@ describe('RoomService', () => {
       const second = rooms.createRoom('s', 'alice');
       expect(rooms.hasRoom(first.roomCode)).toBe(false);
       expect(rooms.hasRoom(second.roomCode)).toBe(true);
+    });
+
+    it('the same connection repeating its join keeps its seat and is not told it moved', () => {
+      const alice = arrive('alice');
+      const again = rooms.joinRoom('alice-game', alice.roomCode, 'alice', alice.rejoinToken);
+      expect(again.ok && again.value.displacedSocketId).toBeUndefined();
+      expect(names(rooms.playersOf(alice.roomCode))).toEqual(['alice*']);
+      expect(rooms.startGame('alice-game').ok).toBe(true);
+    });
+
+    it('a connection that takes back a seat in another room gives up the seat it held', () => {
+      const roomA = arrive('alice');
+      const roomB = rooms.createRoom('xavier-page', 'xavier');
+      const bobInB = join('bob-old-page', roomB.roomCode, 'bob');
+      rooms.disconnect('bob-old-page'); // that page was closed; the seat waits for him
+      join('bob-now', roomA.roomCode, 'bob'); // his current page sits in room A
+      join('bob-now', roomB.roomCode, 'bob', bobInB.rejoinToken); // and takes back his seat in B
+      expect(names(rooms.playersOf(roomA.roomCode))).toEqual(['alice*']);
+      expect(names(rooms.playersOf(roomB.roomCode))).toEqual(['xavier*', 'bob']);
     });
 
     it('never hands out another player’s rejoin token', () => {
@@ -119,7 +138,7 @@ describe('RoomService', () => {
       const bob = arrive('bob', alice.roomCode);
       rooms.startGame('alice-game');
       rooms.disconnect('bob-game');
-      expect(rooms.joinRoom('dave', alice.roomCode, 'dave')).toEqual({ ok: false, error: GAME_IN_PROGRESS });
+      expect(rooms.joinRoom('dave', alice.roomCode, 'dave')).toEqual({ ok: false, code: 'game-in-progress', error: GAME_IN_PROGRESS });
       const back = rooms.joinRoom('bob-game2', alice.roomCode, 'bob', bob.rejoinToken);
       expect(back.ok && back.value.isGameStarted).toBe(true);
       expect(back.ok && back.value.endTime).toBeGreaterThan(Date.now());
@@ -209,8 +228,17 @@ describe('RoomService', () => {
       expect(events.filter((e) => e.type === 'ended')).toEqual([]);
     });
 
+    it('ownership stays with an away owner when someone else leaves', () => {
+      const alice = arrive('alice');
+      arrive('bob', alice.roomCode);
+      arrive('carol', alice.roomCode);
+      rooms.disconnect('alice-game'); // alice is away, within her grace period
+      rooms.leaveRoom('carol-game');
+      expect(names(rooms.playersOf(alice.roomCode))).toEqual(['alice*', 'bob']);
+    });
+
     it('Leave outside a room is refused', () => {
-      expect(rooms.leaveRoom('nobody')).toEqual({ ok: false, error: 'You are not in a room' });
+      expect(rooms.leaveRoom('nobody')).toEqual({ ok: false, code: 'not-in-room', error: 'You are not in a room' });
     });
   });
 
@@ -219,13 +247,36 @@ describe('RoomService', () => {
       const alice = arrive('alice');
       const bob = arrive('bob', alice.roomCode);
       rooms.startGame('alice-game');
-      expect(rooms.closeRoom('bob-game')).toEqual({ ok: false, error: 'Only the room owner can close the room' });
+      expect(rooms.closeRoom('bob-game')).toEqual({ ok: false, code: 'not-owner', error: 'Only the room owner can close the room' });
       expect(rooms.closeRoom('alice-game').ok).toBe(true);
       expect(events).toEqual([{ type: 'closed', roomCode: alice.roomCode, reason: 'The owner closed the room' }]);
       expect(rooms.hasRoom(alice.roomCode)).toBe(false);
       expect(worker.isRunning(alice.roomCode)).toBe(false);
-      expect(rooms.joinRoom('b2', alice.roomCode, 'bob', bob.rejoinToken)).toEqual({ ok: false, error: 'Room not found' });
+      expect(rooms.joinRoom('b2', alice.roomCode, 'bob', bob.rejoinToken)).toEqual({ ok: false, code: 'room-not-found', error: 'Room not found' });
       expect(rooms.startGame('alice-game').ok).toBe(false); // its seats are gone too
+    });
+
+    it('closing from outside a room is refused', () => {
+      expect(rooms.closeRoom('nobody')).toEqual({ ok: false, code: 'not-in-room', error: 'You are not in a room' });
+    });
+
+    it('closing a room leaves none of its timers running', () => {
+      const alice = arrive('alice');
+      arrive('bob', alice.roomCode);
+      rooms.disconnect('bob-game'); // a pending grace timer
+      rooms.closeRoom('alice-game');
+      expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it('shutting the service down leaves no timer behind, in any room state', () => {
+      const lobby = arrive('alice');
+      arrive('bob', lobby.roomCode);
+      rooms.disconnect('bob-game'); // grace timer
+      arrive('carol');
+      rooms.startGame('carol-game'); // game timer and fruit loop
+      rooms.onModuleDestroy();
+      worker.onModuleDestroy();
+      expect(jest.getTimerCount()).toBe(0);
     });
 
     it('closes a lobby left idle for 30 minutes, even with players connected', () => {
@@ -252,14 +303,31 @@ describe('RoomService', () => {
 
   });
 
+  describe('health report', () => {
+    it('counts running games and shows who is away', () => {
+      const lobby = arrive('alice');
+      arrive('bob', lobby.roomCode);
+      rooms.disconnect('bob-game');
+      arrive('carol');
+      rooms.startGame('carol-game');
+      const report = rooms.getGameRooms();
+      expect(report.totalRooms).toBe(2);
+      expect(report.activeGames).toBe(1);
+      expect(report.rooms.map((r) => r.players.map((p) => `${p.username}:${p.connected ? 'on' : 'away'}`))).toEqual([
+        ['alice:on', 'bob:away'],
+        ['carol:on'],
+      ]);
+    });
+  });
+
   describe('games', () => {
     it('only the owner can start, and only once at a time', () => {
       const alice = arrive('alice');
       arrive('bob', alice.roomCode);
-      expect(rooms.startGame('bob-game')).toEqual({ ok: false, error: 'Only the room owner can start the game' });
+      expect(rooms.startGame('bob-game')).toEqual({ ok: false, code: 'not-owner', error: 'Only the room owner can start the game' });
       expect(rooms.startGame('alice-game').ok).toBe(true);
-      expect(rooms.startGame('alice-game')).toEqual({ ok: false, error: 'The game is already running' });
-      expect(rooms.startGame('nobody')).toEqual({ ok: false, error: 'You are not in a room' });
+      expect(rooms.startGame('alice-game')).toEqual({ ok: false, code: 'already-running', error: 'The game is already running' });
+      expect(rooms.startGame('nobody')).toEqual({ ok: false, code: 'not-in-room', error: 'You are not in a room' });
     });
 
     it('ends after exactly the game duration with a sorted leaderboard, once', () => {

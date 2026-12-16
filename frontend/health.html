@@ -205,10 +205,6 @@
           <h2>Game Status</h2>
           <div id="gameStats"></div>
         </div>
-        <div class="card" id="endpointsCard" style="display: none">
-          <h2>Endpoints</h2>
-          <div id="endpointStats"></div>
-        </div>
       </div>
       <div class="card">
         <h2>Active Rooms</h2>
@@ -320,18 +316,10 @@
                       "Active Games",
                       data.game.gameRooms.activeGames
                     )}
-                    ${formatStat("Game Status", data.game.gameStatus)}
                     ${formatStat(
                       "Last Update",
                       new Date(data.game.lastUpdate).toLocaleString()
                     )}
-                `;
-
-          // Endpoints
-          document.getElementById("endpointStats").innerHTML = `
-                    ${formatStat("WebSocket", data.endpoints.websocket)}
-                    ${formatStat("API", data.endpoints.api)}
-                    ${formatStat("Health", data.endpoints.health)}
                 `;
 
           // Room Stats
@@ -343,7 +331,7 @@
             roomsHtml || '<div class="stat">No active rooms</div>';
 
           // Highlight updated cards
-          ["systemCard", "memoryCard", "gameCard", "endpointsCard"].forEach(
+          ["systemCard", "memoryCard", "gameCard"].forEach(
             highlightCard
           );
         } catch (error) {

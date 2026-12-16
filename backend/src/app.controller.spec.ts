@@ -18,6 +18,7 @@ describe('AppController', () => {
     const seat = rooms.createRoom('s', 'alice');
     const health = controller.getHealth();
     expect(health.status).toBe('ok');
+    expect(health.environment).toBe('test'); // Jest sets NODE_ENV
     expect(health.game.gameRooms.totalRooms).toBe(1);
     expect(health.game.gameRooms.rooms[0].players).toEqual([
       { username: 'alice', isOwner: true, score: 0, connected: true },

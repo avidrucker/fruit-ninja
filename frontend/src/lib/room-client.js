@@ -4,6 +4,8 @@
 /** @typedef {import('./session.js').SavedSeat} SavedSeat */
 
 export const UNREACHABLE = "Can't reach the game server. Is the backend running?";
+/** @type {import('./protocol.js').Refusal} */
+const NO_ANSWER = { success: false, code: "unreachable", error: UNREACHABLE };
 
 /**
  * @typedef {{ mode: 'create', username: string }
@@ -19,7 +21,7 @@ export const UNREACHABLE = "Can't reach the game server. Is the backend running?
 export function enterRoom(socket, request, timeoutMs = 5000) {
   return new Promise((resolve) => {
     const done = (/** @type {Error | null} */ err, /** @type {import('./protocol.js').SeatAck} */ res) =>
-      resolve(err ? { success: false, error: UNREACHABLE } : res);
+      resolve(err ? NO_ANSWER : res);
     if (request.mode === "create") {
       socket.timeout(timeoutMs).emit("create_room", { username: request.username }, done);
     } else {
@@ -37,7 +39,7 @@ export function enterRoom(socket, request, timeoutMs = 5000) {
 export function roomCommand(socket, event, timeoutMs = 5000) {
   return new Promise((resolve) => {
     socket.timeout(timeoutMs).emit(event, (/** @type {Error | null} */ err, /** @type {import('./protocol.js').PlainAck} */ res) =>
-      resolve(err ? { success: false, error: UNREACHABLE } : res),
+      resolve(err ? NO_ANSWER : res),
     );
   });
 }
@@ -59,7 +61,7 @@ export function stayInRoom(socket, saved, handlers) {
       rejoinToken: saved.rejoinToken,
     });
     if (res.success) handlers.onSeat(res);
-    else if (res.error !== UNREACHABLE) handlers.onLost(res.error);
+    else if (res.code !== "unreachable") handlers.onLost(res.error);
   };
   socket.on("connect", rejoin);
   if (socket.connected) rejoin();

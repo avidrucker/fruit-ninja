@@ -1,7 +1,7 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { randomBytes, randomUUID } from 'crypto';
 import { Subject } from 'rxjs';
-import { PlayerView, Seat } from '../../shared/protocol';
+import type { PlayerView, RefusalCode, Seat } from '../../shared/protocol';
 import { FruitWorkerService } from '../fruit-worker/fruit-worker.service';
 import { ROOM_CODE_LENGTH } from '../validation';
 
@@ -44,9 +44,10 @@ export type RoomEvent =
   | { type: 'ended'; roomCode: string; leaderboard: PlayerView[] }
   | { type: 'closed'; roomCode: string; reason: string };
 
-export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+export type Result<T> = { ok: true; value: T } | { ok: false; code: RefusalCode; error: string };
 
-const fail = (error: string) => ({ ok: false, error }) as const;
+const fail = (code: RefusalCode, error: string) => ({ ok: false, code, error }) as const;
+const NOT_IN_ROOM = fail('not-in-room', 'You are not in a room');
 
 export const GAME_IN_PROGRESS =
   'This game is in progress. You can join when the round ends';
@@ -97,7 +98,7 @@ export class RoomService implements OnModuleDestroy {
     rejoinToken?: string,
   ): Result<Seat & { isNewPlayer: boolean; displacedSocketId?: string }> {
     const room = this.rooms.get(roomCode);
-    if (!room) return fail('Room not found');
+    if (!room) return fail('room-not-found', 'Room not found');
 
     const returning = rejoinToken
       ? [...room.players.values()].find((p) => p.rejoinToken === rejoinToken)
@@ -119,7 +120,7 @@ export class RoomService implements OnModuleDestroy {
       };
     }
 
-    if (room.isGameStarted) return fail(GAME_IN_PROGRESS);
+    if (room.isGameStarted) return fail('game-in-progress', GAME_IN_PROGRESS);
     this.vacate(socketId);
     const player = this.newPlayer(socketId, username);
     room.players.set(player.id, player);
@@ -146,7 +147,7 @@ export class RoomService implements OnModuleDestroy {
   /** The player chose to leave: gone at once, wherever the room is. */
   leaveRoom(socketId: string): Result<{ roomCode: string }> {
     const seat = this.seats.get(socketId);
-    if (!seat || !this.rooms.has(seat.roomCode)) return fail('You are not in a room');
+    if (!seat || !this.rooms.has(seat.roomCode)) return NOT_IN_ROOM;
     this.removePlayer(seat.roomCode, seat.playerId);
     return { ok: true, value: { roomCode: seat.roomCode } };
   }
@@ -155,8 +156,8 @@ export class RoomService implements OnModuleDestroy {
   closeRoom(socketId: string): Result<{ roomCode: string }> {
     const seat = this.seats.get(socketId);
     const room = seat && this.rooms.get(seat.roomCode);
-    if (!seat || !room) return fail('You are not in a room');
-    if (room.ownerId !== seat.playerId) return fail('Only the room owner can close the room');
+    if (!seat || !room) return NOT_IN_ROOM;
+    if (room.ownerId !== seat.playerId) return fail('not-owner', 'Only the room owner can close the room');
     this.close(room, 'The owner closed the room');
     return { ok: true, value: { roomCode: room.code } };
   }
@@ -164,9 +165,9 @@ export class RoomService implements OnModuleDestroy {
   startGame(socketId: string): Result<{ roomCode: string; endTime: number }> {
     const seat = this.seats.get(socketId);
     const room = seat && this.rooms.get(seat.roomCode);
-    if (!seat || !room) return fail('You are not in a room');
-    if (room.ownerId !== seat.playerId) return fail('Only the room owner can start the game');
-    if (room.isGameStarted) return fail('The game is already running');
+    if (!seat || !room) return NOT_IN_ROOM;
+    if (room.ownerId !== seat.playerId) return fail('not-owner', 'Only the room owner can start the game');
+    if (room.isGameStarted) return fail('already-running', 'The game is already running');
 
     room.players.forEach((p) => (p.score = 0));
     room.isGameStarted = true;

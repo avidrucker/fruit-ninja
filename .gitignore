@@ -27,3 +27,7 @@ public/config.json
 
 # RGNV harness output
 rgnv/out/
+
+# Stryker mutation testing
+.stryker-tmp/
+reports/

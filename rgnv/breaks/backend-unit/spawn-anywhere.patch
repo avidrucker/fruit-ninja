@@ -4,6 +4,8 @@ suite: backend-unit
 break: x is drawn across the whole width, ignoring the radius
 kill: spawnFruit always spawns fully inside the field (rng=0)
 kill: spawnFruit always spawns fully inside the field (rng=0.999)
+kill: spawnFruit draws size, position, drift and speed from the random source in that order
+note: kill lines marked (later test) name tests written after this break was first predicted; they were added by reading those tests, before this version was run (draws size, position, drift and speed ... in that order)
 
 diff --git a/backend/src/game/fruit-physics.ts b/backend/src/game/fruit-physics.ts
 index 939b1af..991acb9 100644

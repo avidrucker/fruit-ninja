@@ -154,6 +154,6 @@ export function effects(prev, next) {
  * @returns {GameEvent | { type: 'error', message: string }}
  */
 export function leaveOutcome(res) {
-  if (res.success || res.error === "You are not in a room") return { type: "left" };
+  if (res.success || res.code === "not-in-room") return { type: "left" };
   return { type: "error", message: res.error };
 }
