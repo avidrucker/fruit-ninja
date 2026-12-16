@@ -1,0 +1,19 @@
+claim: owner controls on the game-over screen follow the current roster
+arm: prove
+suite: frontend-unit
+break: the game-over screen decides ownership from the final scores, frozen at the end of the round
+kill: owner controls follow the server's roster becoming owner on the game-over screen adds the owner buttons there at once
+
+diff --git a/frontend/src/lib/game-state.js b/frontend/src/lib/game-state.js
+index ed96421..6afe122 100644
+--- a/frontend/src/lib/game-state.js
++++ b/frontend/src/lib/game-state.js
+@@ -113,7 +113,7 @@ export function view(s) {
+     /** @type {{ kind: 'over' | 'moved', html: string } | null} */
+     modal:
+       s.phase === "over"
+-        ? { kind: "over", html: gameOverHtml(s.finalBoard, s.myId, isOwner) }
++        ? { kind: "over", html: gameOverHtml(s.finalBoard, s.myId, amOwner(s.finalBoard, s.myId)) }
+         : s.phase === "moved"
+           ? { kind: "moved", html: SEAT_MOVED_HTML }
+           : null,

@@ -1,0 +1,19 @@
+claim: a new game closes the game-over screen for every player
+arm: prove
+suite: frontend-unit
+break: the game-over dialog stays in the view once a round has ended
+kill: rounds starting a round closes the game-over screen for every player, owner or not
+
+diff --git a/frontend/src/lib/game-state.js b/frontend/src/lib/game-state.js
+index ed96421..728b8a0 100644
+--- a/frontend/src/lib/game-state.js
++++ b/frontend/src/lib/game-state.js
+@@ -112,7 +112,7 @@ export function view(s) {
+     leaderboardHtml: leaderboardHtml(s.leaderboard, s.myId),
+     /** @type {{ kind: 'over' | 'moved', html: string } | null} */
+     modal:
+-      s.phase === "over"
++      s.phase === "over" || (s.phase === "playing" && s.finalBoard.length > 0)
+         ? { kind: "over", html: gameOverHtml(s.finalBoard, s.myId, isOwner) }
+         : s.phase === "moved"
+           ? { kind: "moved", html: SEAT_MOVED_HTML }

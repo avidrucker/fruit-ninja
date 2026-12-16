@@ -1,0 +1,21 @@
+claim: a new game closes the game-over screen for every player
+arm: prove
+suite: browser
+break: the page removes the old dialog only when it draws a new one
+kill: two players: create, join, refresh, step away and rejoin, play twice, leave, close
+expect-message: game-over screen closed when the round starts
+
+diff --git a/frontend/src/game.js b/frontend/src/game.js
+index 709c566..35a03b0 100644
+--- a/frontend/src/game.js
++++ b/frontend/src/game.js
+@@ -86,8 +86,8 @@ document.addEventListener("DOMContentLoaded", () => {
+     if (was?.score !== v.score) $("score").textContent = String(v.score);
+     if (was?.leaderboardHtml !== v.leaderboardHtml) $("leaderboardList").innerHTML = v.leaderboardHtml;
+     if (was?.modal?.html !== v.modal?.html) {
+-      document.querySelector(".game-over-modal")?.remove();
+       if (v.modal) {
++        document.querySelector(".game-over-modal")?.remove();
+         const modal = document.createElement("div");
+         modal.className = v.modal.kind === "moved" ? "game-over-modal seat-moved" : "game-over-modal";
+         modal.innerHTML = v.modal.html;
