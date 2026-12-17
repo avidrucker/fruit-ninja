@@ -1,0 +1,19 @@
+claim: sound is off until the player turns it on
+arm: prove
+suite: frontend-unit
+break: sound is on unless turned off
+kill: soundPreference is off until turned on, and remembers the choice
+
+diff --git a/frontend/src/lib/sound-pref.js b/frontend/src/lib/sound-pref.js
+index 80eebfb..a43f6a8 100644
+--- a/frontend/src/lib/sound-pref.js
++++ b/frontend/src/lib/sound-pref.js
+@@ -5,7 +5,7 @@ const KEY = "fruitNinja.sound";
+ /** Sound is off until the player turns it on; the choice is remembered per browser. @param {KeyValueStore} store */
+ export function soundPreference(store) {
+   return {
+-    on: () => store.getItem(KEY) === "on",
++    on: () => store.getItem(KEY) !== "off",
+     /** @returns {boolean} the new setting */
+     toggle() {
+       const next = store.getItem(KEY) !== "on";

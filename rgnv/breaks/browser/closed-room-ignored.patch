@@ -1,0 +1,19 @@
+claim: when the owner closes the room, every page goes back to the lobby
+arm: prove
+suite: browser
+break: the game page ignores room:closed
+kill: two players: create, join, refresh, step away and rejoin, play twice, leave, close
+expect-message: waitForURL
+
+diff --git a/frontend/src/game.js b/frontend/src/game.js
+index 720be1e..cdaafa0 100644
+--- a/frontend/src/game.js
++++ b/frontend/src/game.js
+@@ -134,7 +134,6 @@ document.addEventListener("DOMContentLoaded", () => {
+   });
+   socket.on("leaderboard:update", ({ leaderboard }) => dispatch({ type: "leaderboard", leaderboard }));
+   socket.on("game:end", ({ leaderboard }) => dispatch({ type: "ended", leaderboard }));
+-  socket.on("room:closed", ({ reason }) => dispatch({ type: "closed", reason }));
+   socket.on("seat:moved", () => dispatch({ type: "moved" }));
+ 
+   async function leave() {

@@ -1,0 +1,19 @@
+claim: cut halves keep the fruit's turn, so the picture does not jump
+arm: prove
+suite: frontend-unit
+break: halves are turned to the cut's angle
+kill: splitHalves starts both at the fruit, turned as the fruit was (no jump), spinning opposite ways
+
+diff --git a/frontend/src/lib/juice.js b/frontend/src/lib/juice.js
+index 93a0019..b0f2eef 100644
+--- a/frontend/src/lib/juice.js
++++ b/frontend/src/lib/juice.js
+@@ -44,7 +44,7 @@ export function splitHalves(fruit, angle) {
+     y: fruit.y,
+     vx: fruit.vx + sign * nx * SPLIT_SPEED,
+     vy: fruit.vy + sign * ny * SPLIT_SPEED,
+-    angle: fruit.angle,
++    angle,
+     spin: sign * 2.5,
+   });
+   return [half(-1), half(1)];

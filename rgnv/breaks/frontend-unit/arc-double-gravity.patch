@@ -1,0 +1,23 @@
+claim: the browser draws each fruit where the server thinks it is
+arm: prove
+suite: frontend-unit
+break: the browser's arc uses g t² instead of ½ g t²
+kill: positionAt (shared with the server, arc-cases.json) at {"now":1500,"x":20,"y":64.25,"angle":1.5}
+kill: positionAt (shared with the server, arc-cases.json) at {"now":2000,"x":30,"y":63,"angle":2.5}
+kill: positionAt (shared with the server, arc-cases.json) at {"now":2500,"x":40,"y":94.25,"angle":3.5}
+kill: positionAt (shared with the server, arc-cases.json) at {"now":3000,"x":50,"y":158,"angle":4.5}
+kill: positionAt (shared with the server, arc-cases.json) isGone at {"now":2500,"gone":false,"why":"falling, still overlapping the field"}
+
+diff --git a/frontend/src/lib/arc.js b/frontend/src/lib/arc.js
+index 6ffb5b6..4ab5f2a 100644
+--- a/frontend/src/lib/arc.js
++++ b/frontend/src/lib/arc.js
+@@ -11,7 +11,7 @@ export function positionAt(f, now, world) {
+   const t = (now - f.launchedAt) / 1000;
+   return {
+     x: f.x0 + f.vx * t,
+-    y: f.y0 + f.vy * t + 0.5 * world.gravity * t * t,
++    y: f.y0 + f.vy * t + world.gravity * t * t,
+     angle: f.angle0 + f.spin * t,
+   };
+ }

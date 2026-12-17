@@ -1,0 +1,19 @@
+claim: a real swipe that cuts a fruit scores through the server
+arm: prove
+suite: browser
+break: the page cuts locally but never sends the slice
+kill: two players: create, join, refresh, step away and rejoin, play twice, leave, close
+expect-message: bob's score shows the cut
+
+diff --git a/frontend/src/renderer.js b/frontend/src/renderer.js
+index 827cc8d..8a10ec4 100644
+--- a/frontend/src/renderer.js
++++ b/frontend/src/renderer.js
+@@ -282,7 +282,6 @@ export default class FruitNinjaRenderer {
+       if (segmentHitsCircle(from, to, positionAt(fruit, now, this.world), fruit.radius)) hits.push(id);
+     }
+     if (!hits.length) return;
+-    this.socket.emit("slice", { fruitIds: hits, from, to, swipe: this.swipe });
+     const angle = cutAngle(from, to);
+     for (const id of hits) {
+       const fruit = this.fruits.get(id)?.fruit;

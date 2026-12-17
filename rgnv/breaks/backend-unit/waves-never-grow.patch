@@ -1,0 +1,24 @@
+claim: waves grow over the round
+arm: prove
+suite: backend-unit
+break: waveSize ignores how far through the round it is
+kill: waves progress 0.5, rng 0 → 3 fruit
+kill: waves progress 0.5, rng 0.999 → 4 fruit
+kill: waves progress 1, rng 0 → 4 fruit
+kill: waves progress 1, rng 0.999 → 6 fruit
+kill: waves progress 2, rng 0.999 → 6 fruit
+kill: FruitWorkerService waves grows over the round: bigger waves, closer together, at the end than at the start
+
+diff --git a/backend/src/game/fruit-physics.ts b/backend/src/game/fruit-physics.ts
+index 4f7f537..eb9bd1c 100644
+--- a/backend/src/game/fruit-physics.ts
++++ b/backend/src/game/fruit-physics.ts
+@@ -128,7 +128,7 @@ export function isGone(f: LaunchedFruit, now: number, world: World = WORLD): boo
+  * one or two at first, four to six at the end.
+  */
+ export function waveSize(progress: number, rng: Rng): number {
+-  const p = Math.min(1, Math.max(0, progress));
++  const p = 0 * progress;
+   const min = 1 + Math.round(3 * p);
+   const max = 2 + Math.round(4 * p);
+   return min + Math.floor(rng() * (max - min + 1));

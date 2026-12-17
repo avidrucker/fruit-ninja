@@ -1,0 +1,20 @@
+claim: the server scores only fruit the swipe really passed over
+arm: prove
+suite: backend-unit
+break: sliceFruits takes the client's word for which fruit were cut
+kill: FruitWorkerService sliceFruits refuses fruit the swipe did not pass over, even when the client names them
+kill: GameGateway slice refuses a fruit the swipe did not pass over
+
+diff --git a/backend/src/game/fruit-worker/fruit-worker.service.ts b/backend/src/game/fruit-worker/fruit-worker.service.ts
+index b423a23..ac24bc1 100644
+--- a/backend/src/game/fruit-worker/fruit-worker.service.ts
++++ b/backend/src/game/fruit-worker/fruit-worker.service.ts
+@@ -90,7 +90,7 @@ export class FruitWorkerService implements OnModuleDestroy {
+     if (!room) return [];
+     const now = this.now();
+     const wanted = new Set(ids);
+-    const cut = room.fruits.filter((f) => wanted.has(f.id) && wasCut(f, from, to, now, WORLD));
++    const cut = room.fruits.filter((f) => wanted.has(f.id));
+     room.fruits = room.fruits.filter((f) => !cut.includes(f));
+     return cut;
+   }

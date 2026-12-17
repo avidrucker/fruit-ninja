@@ -1,0 +1,26 @@
+claim: the server scores only fruit the swipe really passed over
+arm: control
+suite: backend-unit
+break: wasCut never finds a hit
+kill: wasCut: the server checks the swipe really passed over the fruit accepts a swipe through where the fruit is now
+kill: wasCut: the server checks the swipe really passed over the fruit accepts a swipe just outside the radius, within the tolerance
+kill: wasCut: the server checks the swipe really passed over the fruit accepts a swipe where the fruit was a moment ago (the network trip), not long ago
+kill: FruitWorkerService sliceFruits cuts the fruit the swipe passed over, once, and leaves the others in the air
+kill: FruitWorkerService sliceFruits refuses fruit the swipe did not pass over, even when the client names them
+kill: GameGateway slice scores 1 for the slicer alone, tells the room which fruit was cut, and updates the leaderboard
+kill: GameGateway slice counts a combo across the messages of one swipe: the third fruit brings +3, the fourth +1
+kill: GameGateway slice starts the count again with each new swipe
+
+diff --git a/backend/src/game/fruit-physics.ts b/backend/src/game/fruit-physics.ts
+index 4f7f537..939571c 100644
+--- a/backend/src/game/fruit-physics.ts
++++ b/backend/src/game/fruit-physics.ts
+@@ -171,7 +171,7 @@ export function wasCut(
+     const at = now - back;
+     if (at < f.launchedAt) break;
+     if (distanceToSegment(positionAt(f, at, world), from, to) <= f.radius + SLICE_TOLERANCE)
+-      return true;
++      return false;
+   }
+   return false;
+ }
