@@ -86,11 +86,29 @@ const suites = [...new Set(breaks.map((b) => b.suite))];
 // ---------- git ----------
 const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
 const treeState = () => git("status", "--porcelain");
+/** The break currently applied, so an interrupted run can put the code back. */
+let applied = null;
 const apply = (b, reverse = false) => {
   const flags = reverse ? ["--reverse"] : [];
   git("apply", "--check", ...flags, b.file);
   git("apply", ...flags, b.file);
+  applied = reverse ? null : b;
 };
+// Interrupted (Ctrl-C, kill): reverse the applied break before exiting, so the tree is never left
+// broken. A run in progress finishes first (it is synchronous), at most one suite's time limit.
+for (const signal of ["SIGINT", "SIGTERM"])
+  process.on(signal, () => {
+    if (applied) {
+      const name = applied.name;
+      try {
+        apply(applied, true);
+        console.error(`interrupted: reversed ${name}`);
+      } catch (e) {
+        console.error(`interrupted, and could not reverse the applied break: ${e.message}`);
+      }
+    }
+    process.exit(130);
+  });
 
 // ---------- one run ----------
 let runCounter = 0;
