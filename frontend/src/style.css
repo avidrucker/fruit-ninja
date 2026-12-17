@@ -764,6 +764,7 @@ body {
   justify-content: center;
   margin-top: 12px;
 }
+#stats #soundBtn,
 #stats #leaveGameBtn {
   margin-top: 6px;
   padding: 4px 10px;

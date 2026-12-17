@@ -1,19 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { Subject } from 'rxjs';
-import { FruitView } from '../../shared/protocol';
+import type { LaunchedFruit } from '../../shared/protocol';
 
-export interface FruitsUpdate {
+export interface FruitsLaunched {
   roomCode: string;
-  fruits: FruitView[];
+  fruits: LaunchedFruit[];
 }
 
-/** Carries each room's fruit positions from the game loop to the gateway, which sends them out. */
+/** Carries each room's new fruit from the game loop to the gateway, which sends them out. */
 @Injectable()
 export class GameEventsService {
-  private readonly fruitsUpdate = new Subject<FruitsUpdate>();
-  readonly fruitsUpdate$ = this.fruitsUpdate.asObservable();
+  private readonly fruitsLaunched = new Subject<FruitsLaunched>();
+  readonly fruitsLaunched$ = this.fruitsLaunched.asObservable();
 
-  broadcastFruits(update: FruitsUpdate): void {
-    this.fruitsUpdate.next(update);
+  launch(update: FruitsLaunched): void {
+    this.fruitsLaunched.next(update);
   }
 }

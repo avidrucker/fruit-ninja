@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from 'crypto';
 import { Subject } from 'rxjs';
 import type { PlayerView, RefusalCode, Seat } from '../../shared/protocol';
 import { FruitWorkerService } from '../fruit-worker/fruit-worker.service';
+import { WORLD } from '../fruit-physics';
 import { ROOM_CODE_LENGTH } from '../validation';
 
 /** Two minutes; GAME_DURATION_MS in the environment shortens it (the browser tests use that). */
@@ -175,7 +176,7 @@ export class RoomService implements OnModuleDestroy {
     room.idleTimer = undefined;
     room.endTime = Date.now() + GAME_DURATION_MS;
     room.gameTimer = setTimeout(() => this.endGame(room.code), GAME_DURATION_MS);
-    this.fruitWorker.startGameForRoom(room.code);
+    this.fruitWorker.startGameForRoom(room.code, GAME_DURATION_MS);
     return { ok: true, value: { roomCode: room.code, endTime: room.endTime } };
   }
 
@@ -330,6 +331,7 @@ export class RoomService implements OnModuleDestroy {
       players: this.views(room),
       isGameStarted: room.isGameStarted,
       endTime: room.endTime,
+      world: WORLD,
     };
   }
 

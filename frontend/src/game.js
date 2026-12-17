@@ -7,6 +7,7 @@ import { formatTime } from "./lib/format.js";
 import { effects, initialState, leaveOutcome, reduce, view } from "./lib/game-state.js";
 import { roomCommand, stayInRoom } from "./lib/room-client.js";
 import { seatStore } from "./lib/session.js";
+import { soundPreference } from "./lib/sound-pref.js";
 /** @typedef {import('./lib/game-state.js').GameEvent} GameEvent */
 /** @typedef {import('./lib/game-state.js').Effect} Effect */
 
@@ -27,6 +28,16 @@ document.addEventListener("DOMContentLoaded", () => {
   let state = initialState(saved.playerId);
   /** @type {ReturnType<typeof view> | null} */
   let shown = null;
+  const sound = soundPreference(localStorage);
+  const showSound = () => {
+    $("soundBtn").textContent = sound.on() ? "🔊" : "🔇";
+    $("soundBtn").title = sound.on() ? "Sound on (click to mute)" : "Sound off (click to turn on)";
+    renderer.setSound(sound.on());
+  };
+  showSound();
+  // The browser test sets this before the page loads, to aim real swipes at real fruit.
+  if (/** @type {{ FRUIT_NINJA_TEST?: boolean }} */ (/** @type {unknown} */ (window)).FRUIT_NINJA_TEST)
+    Object.assign(window, { __fruitNinja: { view: () => renderer.debugView() } });
   const roomCode = saved.roomCode;
   $("roomCode").textContent = roomCode;
 
@@ -34,8 +45,10 @@ document.addEventListener("DOMContentLoaded", () => {
   function dispatch(event) {
     const prev = state;
     state = reduce(state, event);
-    for (const fx of effects(prev, state)) apply(fx);
+    // Draw first: effects such as starting the renderer measure the page, so the game area must
+    // already be showing (started into a hidden area, the field was 16×9 pixels).
     draw();
+    for (const fx of effects(prev, state)) apply(fx);
   }
 
   /** @param {Effect} fx */
@@ -104,7 +117,10 @@ document.addEventListener("DOMContentLoaded", () => {
   setInterval(tickTimer, 250);
 
   const stopRejoining = stayInRoom(socket, saved, {
-    onSeat: (seat) => dispatch({ type: "seat", seat }),
+    onSeat: (seat) => {
+      renderer.setWorld(seat.world);
+      dispatch({ type: "seat", seat });
+    },
     onLost: (reason) => dispatch({ type: "lost", reason }),
   });
 
@@ -112,7 +128,10 @@ document.addEventListener("DOMContentLoaded", () => {
   socket.on("disconnect", () => showConnection(false));
   socket.on("players:update", ({ players }) => dispatch({ type: "players", players }));
   socket.on("game_started", ({ endTime }) => dispatch({ type: "started", endTime }));
-  socket.on("score:update", ({ playerId, total }) => dispatch({ type: "score", playerId, total }));
+  socket.on("score:update", ({ playerId, total, combo }) => {
+    dispatch({ type: "score", playerId, total });
+    if (combo >= 3 && playerId === saved.playerId) renderer.showCombo(combo);
+  });
   socket.on("leaderboard:update", ({ leaderboard }) => dispatch({ type: "leaderboard", leaderboard }));
   socket.on("game:end", ({ leaderboard }) => dispatch({ type: "ended", leaderboard }));
   socket.on("room:closed", ({ reason }) => dispatch({ type: "closed", reason }));
@@ -144,6 +163,10 @@ document.addEventListener("DOMContentLoaded", () => {
     "#closeRoomBtn, .close-room-btn": closeRoom,
     "#leaveRoomBtn, #leaveGameBtn, .leave-btn": leave,
     ".take-back-btn": () => window.location.reload(),
+    "#soundBtn": () => {
+      sound.toggle();
+      showSound();
+    },
   };
   document.addEventListener("click", (e) => {
     const target = /** @type {Element} */ (e.target);

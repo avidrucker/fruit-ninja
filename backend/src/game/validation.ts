@@ -38,6 +38,33 @@ export function parseOptionalToken(raw: unknown): string | undefined {
   return typeof raw === 'string' && raw.length > 0 && raw.length <= 100 ? raw : undefined;
 }
 
+const MAX_IDS_PER_SLICE = 10;
+
+const isPoint = (v: unknown): v is { x: number; y: number } =>
+  v !== null &&
+  typeof v === 'object' &&
+  Number.isFinite((v as { x: unknown }).x) &&
+  Number.isFinite((v as { y: unknown }).y);
+
+/** A slice message: which fruit, along which stretch of the swipe, in which swipe. */
+export function parseSlice(
+  payload: unknown,
+): { fruitIds: string[]; from: { x: number; y: number }; to: { x: number; y: number }; swipe: number } | null {
+  const ids = field(payload, 'fruitIds');
+  const from = field(payload, 'from');
+  const to = field(payload, 'to');
+  const swipe = field(payload, 'swipe');
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > MAX_IDS_PER_SLICE) return null;
+  if (!ids.every((id) => typeof id === 'string' && id.length <= 100)) return null;
+  if (!isPoint(from) || !isPoint(to) || !Number.isSafeInteger(swipe)) return null;
+  return {
+    fruitIds: ids as string[],
+    from: { x: from.x, y: from.y },
+    to: { x: to.x, y: to.y },
+    swipe: swipe as number,
+  };
+}
+
 /** Reads a field off an untrusted payload without assuming it is an object. */
 export function field(payload: unknown, key: string): unknown {
   return payload !== null && typeof payload === 'object'

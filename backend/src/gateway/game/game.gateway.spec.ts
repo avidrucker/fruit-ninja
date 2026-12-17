@@ -1,6 +1,7 @@
 import { GameEventsService } from '../../game/events/game-events.service';
 import { FruitWorkerService } from '../../game/fruit-worker/fruit-worker.service';
 import { RECONNECT_GRACE_MS, RoomService } from '../../game/room/room.service';
+import type { LaunchedFruit } from '../../shared/protocol';
 import { GameGateway, GameServer, GameSocket } from './game.gateway';
 
 type Sent = { to: string; event: string; data: unknown };
@@ -104,43 +105,121 @@ describe('GameGateway', () => {
   });
 
   describe('slice', () => {
-    const fruit = { id: 'f1', name: 'Apple', symbol: '🍎' as const, score: 5, radius: 5, x: 50, y: 10, dx: 0, dy: 0.5, speed: 1.5 };
+    /** A fruit hanging at (x, 45) right now, and a swipe straight across it. */
+    const hanging = (id: string, x: number): LaunchedFruit => ({
+      id, name: 'Apple', symbol: '🍎', radius: 8, x0: x, y0: 45, vx: 0, vy: 0, angle0: 0, spin: 0, launchedAt: Date.now(),
+    });
+    const across = (x: number) => ({ from: { x: x - 20, y: 45 }, to: { x: x + 20, y: 45 } });
 
-    it('sends the score to the slicer alone and the leaderboard to the room', () => {
+    /** alice (owner) and bob in a running game, the record of sent messages cleared. */
+    const running = () => {
       const { s, ack } = create('a');
       if (!ack.success) throw new Error();
       const bob = h.socket('b');
       h.gateway.handleJoinRoom(bob, { roomCode: ack.roomCode, username: 'bob' });
       h.gateway.handleStartGame(s);
-      h.worker.addFruit(ack.roomCode, fruit);
       h.sent.length = 0;
+      return { alice: s, bob, code: ack.roomCode };
+    };
 
-      h.gateway.handleSlice(bob, { fruitId: 'f1' });
-      h.gateway.handleSlice(s, { fruitId: 'f1' }); // too late: already sliced
-
-      expect(h.sent.map((m) => `${m.to} ${m.event}`)).toEqual(['socket:b score:update', `${ack.roomCode} leaderboard:update`]);
-      expect(h.sent[0].data).toMatchObject({ gained: 5, total: 5 });
+    it('scores 1 for the slicer alone, tells the room which fruit was cut, and updates the leaderboard', () => {
+      const { alice, bob, code } = running();
+      h.worker.addFruit(code, hanging('f1', 80));
+      h.gateway.handleSlice(bob, { fruitIds: ['f1'], ...across(80), swipe: 1 });
+      h.gateway.handleSlice(alice, { fruitIds: ['f1'], ...across(80), swipe: 1 }); // too late: already cut
+      expect(h.sent.map((m) => `${m.to} ${m.event}`)).toEqual([
+        `${code} fruits:sliced`,
+        'socket:b score:update',
+        `${code} leaderboard:update`,
+      ]);
+      expect(h.sent[0].data).toMatchObject({ ids: ['f1'], ...across(80) });
+      expect(h.sent[1].data).toMatchObject({ gained: 1, total: 1, combo: 0 });
     });
 
-    it.each([undefined, {}, { fruitId: 7 }])('ignores a malformed slice %p', (payload) => {
-      const { s } = create('a');
-      h.gateway.handleStartGame(s);
-      h.sent.length = 0;
-      expect(() => h.gateway.handleSlice(s, payload)).not.toThrow();
+    it('refuses a fruit the swipe did not pass over', () => {
+      const { bob, code } = running();
+      h.worker.addFruit(code, hanging('f1', 80));
+      h.gateway.handleSlice(bob, { fruitIds: ['f1'], ...across(20), swipe: 1 });
+      expect(h.sent).toEqual([]);
+    });
+
+    it('counts a combo across the messages of one swipe: the third fruit brings +3, the fourth +1', () => {
+      const { bob, code } = running();
+      for (const [id, x] of [['a', 20], ['b', 60], ['c', 100], ['d', 140]] as const) h.worker.addFruit(code, hanging(id, x));
+      const scores = () => h.sent.filter((m) => m.event === 'score:update').map((m) => m.data);
+      h.gateway.handleSlice(bob, { fruitIds: ['a', 'b'], from: { x: 0, y: 45 }, to: { x: 70, y: 45 }, swipe: 7 });
+      h.gateway.handleSlice(bob, { fruitIds: ['c'], ...across(100), swipe: 7 });
+      h.gateway.handleSlice(bob, { fruitIds: ['d'], ...across(140), swipe: 7 });
+      expect(scores()).toEqual([
+        { playerId: expect.any(String), gained: 2, total: 2, combo: 0 },
+        { playerId: expect.any(String), gained: 4, total: 6, combo: 3 },
+        { playerId: expect.any(String), gained: 2, total: 8, combo: 4 },
+      ]);
+    });
+
+    it('starts the count again with each new swipe', () => {
+      const { bob, code } = running();
+      for (const [id, x] of [['a', 20], ['b', 60], ['c', 100]] as const) h.worker.addFruit(code, hanging(id, x));
+      h.gateway.handleSlice(bob, { fruitIds: ['a', 'b'], from: { x: 0, y: 45 }, to: { x: 70, y: 45 }, swipe: 1 });
+      h.gateway.handleSlice(bob, { fruitIds: ['c'], ...across(100), swipe: 2 });
+      const last = h.sent.filter((m) => m.event === 'score:update').at(-1);
+      expect(last?.data).toMatchObject({ gained: 1, total: 3, combo: 0 });
+    });
+
+    it.each([
+      undefined,
+      {},
+      { fruitIds: 'f1', from: { x: 0, y: 0 }, to: { x: 1, y: 1 }, swipe: 1 },
+      { fruitIds: [], from: { x: 0, y: 0 }, to: { x: 1, y: 1 }, swipe: 1 },
+      { fruitIds: [7], from: { x: 0, y: 0 }, to: { x: 1, y: 1 }, swipe: 1 },
+      { fruitIds: Array.from({ length: 11 }, (_, i) => `f${i}`), from: { x: 0, y: 0 }, to: { x: 1, y: 1 }, swipe: 1 },
+      { fruitIds: ['f1'], from: { x: 'a', y: 0 }, to: { x: 1, y: 1 }, swipe: 1 },
+      { fruitIds: ['f1'], from: { x: 0, y: 0 }, to: { x: Infinity, y: 1 }, swipe: 1 },
+      { fruitIds: ['f1'], from: { x: 0, y: 0 }, to: { x: 1, y: 1 }, swipe: 1.5 },
+    ])('ignores a malformed slice %p', (payload) => {
+      const { bob, code } = running();
+      h.worker.addFruit(code, hanging('f1', 0.5));
+      expect(() => h.gateway.handleSlice(bob, payload)).not.toThrow();
       expect(h.sent).toEqual([]);
     });
 
     it('ignores slices outside a running game', () => {
-      const { s, ack } = create('a');
-      if (!ack.success) throw new Error();
-      h.gateway.handleSlice(s, { fruitId: 'f1' });
+      const { s } = create('a');
+      h.sent.length = 0;
+      h.gateway.handleSlice(s, { fruitIds: ['f1'], ...across(80), swipe: 1 });
       expect(h.sent).toEqual([]);
     });
   });
 
-  it('relays the game loop and game end to the right room only', () => {
-    h.events.broadcastFruits({ roomCode: 'AAAAAA', fruits: [] });
-    expect(h.sent).toEqual([{ to: 'AAAAAA', event: 'fruits:update', data: { fruits: [] } }]);
+  it('relays each launch to its room, with the server clock', () => {
+    const fruits = [{ id: 'x' } as LaunchedFruit];
+    h.events.launch({ roomCode: 'AAAAAA', fruits });
+    expect(h.sent).toEqual([{ to: 'AAAAAA', event: 'fruits:launch', data: { fruits, serverNow: Date.now() } }]);
+  });
+
+  it('a player who comes back mid-round is sent the fruit already in the air', () => {
+    const { s, ack } = create('a');
+    if (!ack.success) throw new Error();
+    h.gateway.handleStartGame(s);
+    jest.advanceTimersByTime(1000); // the first wave is up
+    h.gateway.handleDisconnect(s);
+    h.sent.length = 0;
+    const back = h.socket('a2');
+    h.gateway.handleJoinRoom(back, { roomCode: ack.roomCode, rejoinToken: ack.rejoinToken });
+    const launch = h.sent.find((m) => m.event === 'fruits:launch');
+    expect(launch?.to).toBe('socket:a2');
+    expect((launch?.data as { fruits: LaunchedFruit[] }).fruits.map((f) => f.id)).toEqual(
+      h.worker.fruitsInFlight(ack.roomCode).map((f) => f.id),
+    );
+    expect((launch?.data as { fruits: LaunchedFruit[] }).fruits.length).toBeGreaterThan(0);
+  });
+
+  it('a player joining the lobby is sent no fruit', () => {
+    const { ack } = create('a');
+    if (!ack.success) throw new Error();
+    h.sent.length = 0;
+    h.gateway.handleJoinRoom(h.socket('b'), { roomCode: ack.roomCode, username: 'bob' });
+    expect(h.sent.some((m) => m.event === 'fruits:launch')).toBe(false);
   });
 
   it('leave_room gives up the seat at once and leaves the socket.io room', () => {
@@ -180,7 +259,7 @@ describe('GameGateway', () => {
 
   it('after shutdown it relays nothing more', () => {
     h.gateway.onModuleDestroy();
-    h.events.broadcastFruits({ roomCode: 'AAAAAA', fruits: [] });
+    h.events.launch({ roomCode: 'AAAAAA', fruits: [] });
     expect(h.sent).toEqual([]);
   });
 

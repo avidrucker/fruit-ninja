@@ -80,7 +80,10 @@ afterAll(async () => {
 /** A player in their own browser context (own sessionStorage), with errors collected. */
 async function player() {
   const context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
-  await context.addInitScript((url) => (globalThis.FRUIT_NINJA_BACKEND = url), backendUrl);
+  await context.addInitScript((url) => {
+    globalThis.FRUIT_NINJA_BACKEND = url;
+    globalThis.FRUIT_NINJA_TEST = true;
+  }, backendUrl);
   await context.route("**/*", (route) => {
     const url = new URL(route.request().url());
     const cdn = Object.entries(CDN).find(([name]) => url.hostname === "cdnjs.cloudflare.com" && url.pathname.endsWith(name));
@@ -129,6 +132,21 @@ async function eventually(what, read, expected, timeout = 5000) {
   }
 }
 
+/** One aimed swipe at the slowest fruit in view; true once the swiping page shows it cut. */
+async function sliceOne(page) {
+  const before = await page.evaluate(() => globalThis.__fruitNinja.view());
+  const target = before.fruits.filter((f) => f.inField).sort((a, b) => Math.abs(a.vy) - Math.abs(b.vy))[0];
+  if (!target || Math.abs(target.vy) > 60) {
+    await page.waitForTimeout(100);
+    return false;
+  }
+  await page.mouse.move(target.x - target.r * 2.5, target.y);
+  await page.mouse.down();
+  await page.mouse.move(target.x + target.r * 2.5, target.y, { steps: 4 });
+  await page.mouse.up();
+  return page.evaluate((id) => !globalThis.__fruitNinja.view().fruits.some((f) => f.id === id), target.id);
+}
+
 const roster = (page) => page.locator("#playerList .player").allTextContents();
 
 test("two players: create, join, refresh, step away and rejoin, play twice, leave, close", async () => {
@@ -164,6 +182,13 @@ test("two players: create, join, refresh, step away and rejoin, play twice, leav
         }),
       );
     await inGame([alice.page, bob.page]);
+    // The field fills most of the window: started into a hidden area it was once 16×9 pixels.
+    for (const p of [alice.page, bob.page]) {
+      const box = await p.locator("#gameContainer canvas").boundingBox();
+      const viewport = p.viewportSize();
+      expect(box.width).toBeGreaterThan(viewport.width * 0.6);
+      expect(box.width / box.height).toBeCloseTo(16 / 9, 1);
+    }
 
     if (round === 1) {
       // Bob goes back to the lobby mid-game and takes his seat back with the Rejoin button.
@@ -180,17 +205,12 @@ test("two players: create, join, refresh, step away and rejoin, play twice, leav
     expect(await roster(alice.page)).toEqual(["<b>alice</b>", "bob"]);
     // Resizing mid-game used to recurse forever.
     await bob.page.setViewportSize({ width: 900, height: 700 });
-    // Swipe across the field a few times; whatever is hit, only the swiper's score may move.
-    const box = await bob.page.locator("#gameContainer canvas").boundingBox();
-    // Few, coarse swipes: headless Chromium renders in software, so each pointer move costs a
-    // frame or more, and the round must still be running when the checks below happen.
-    for (let i = 1; i <= 3; i++) {
-      const y = box.y + (box.height * i) / 4;
-      await bob.page.mouse.move(box.x + 5, y);
-      await bob.page.mouse.down();
-      await bob.page.mouse.move(box.x + box.width - 5, y, { steps: 4 });
-      await bob.page.mouse.up();
-    }
+    // Bob aims real swipes at real fruit, near the top of their arc where they move slowly,
+    // until one is cut: pointer to field units, hit test, the server's check, the score.
+    await eventually(`${round}: bob cuts a fruit with a real swipe`, () => sliceOne(bob.page), true, GAME_MS / 2);
+    await eventually(`${round}: bob's score shows the cut`, async () => Number(await bob.page.locator("#score").textContent()) > 0, true);
+    // Alice sees the cut too: halves fly on her page.
+    await eventually(`${round}: alice sees the fruit split`, () => alice.page.evaluate(() => globalThis.__fruitNinja.view().halves > 0), true, 3000);
     expect(await alice.page.locator("#score").textContent()).toBe("0");
     // Guard: if this fails, the checks above ran after the round ended and proved nothing.
     expect(Date.now() - started).toBeLessThan(GAME_MS);

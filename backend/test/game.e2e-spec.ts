@@ -4,7 +4,7 @@ import { AddressInfo } from 'net';
 import { io, Socket } from 'socket.io-client';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
-import { FruitWorkerService } from '../src/game/fruit-worker/fruit-worker.service';
+import { WORLD, positionAt } from '../src/game/fruit-physics';
 import type {
   ClientToServerEvents,
   PlayerView,
@@ -77,28 +77,51 @@ describe('Game server (integration)', () => {
     expect(bob.seat.playerId).not.toBe(alice.seat.playerId);
   });
 
-  it('plays a game: start, fruits stream to the room, a slice scores for the slicer only', async () => {
+  it('plays a game: start, fruit are lobbed to the room, a real swipe scores for the slicer only', async () => {
     const alice = await arrive('alice');
     const bob = await arrive('bob', alice.seat.roomCode);
+    expect(bob.seat.world).toEqual(WORLD);
     const started = next(bob.game, 'game_started');
+    const firstWave = next(bob.game, 'fruits:launch');
     await new Promise((r) => alice.game.emit('start_game', r));
     expect((await started).endTime).toBeGreaterThan(Date.now());
 
-    const worker = app.get(FruitWorkerService);
-    worker.addFruit(alice.seat.roomCode, {
-      id: 'test-fruit', name: 'Cherry', symbol: '🍒', score: 15, radius: 8, x: 50, y: 20, dx: 0, dy: 0, speed: 0.01,
-    });
-    const update = await next(bob.game, 'fruits:update');
-    expect(update.fruits.map((f) => f.id)).toContain('test-fruit');
+    const { fruits, serverNow } = await firstWave;
+    expect(fruits.length).toBeGreaterThan(0);
+    expect(Math.abs(serverNow - Date.now())).toBeLessThan(1000);
+    const target = fruits[0];
+    // Wait until it has left the launcher, then swipe across where the arc puts it now.
+    await new Promise((r) => setTimeout(r, Math.max(0, target.launchedAt - Date.now()) + 50));
+    const p = positionAt(target, Date.now(), bob.seat.world);
 
     let aliceGotScore = false;
     alice.game.on('score:update', () => (aliceGotScore = true));
+    const cut = next(alice.game, 'fruits:sliced');
     const bobScore = next(bob.game, 'score:update');
     const board = next(alice.game, 'leaderboard:update');
-    bob.game.emit('slice', { fruitId: 'test-fruit' });
-    expect(await bobScore).toEqual({ playerId: bob.seat.playerId, gained: 15, total: 15 });
-    expect((await board).leaderboard.map((p) => [p.username, p.score])).toEqual([['bob', 15], ['alice', 0]]);
+    bob.game.emit('slice', {
+      fruitIds: [target.id],
+      from: { x: p.x - 15, y: p.y },
+      to: { x: p.x + 15, y: p.y },
+      swipe: 1,
+    });
+    expect((await cut).ids).toEqual([target.id]);
+    expect(await bobScore).toEqual({ playerId: bob.seat.playerId, gained: 1, total: 1, combo: 0 });
+    expect((await board).leaderboard.map((pl) => [pl.username, pl.score])).toEqual([['bob', 1], ['alice', 0]]);
     expect(aliceGotScore).toBe(false);
+  });
+
+  it('refuses a slice of a fruit the swipe never touched', async () => {
+    const alice = await arrive('alice');
+    const firstWave = next(alice.game, 'fruits:launch');
+    await new Promise((r) => alice.game.emit('start_game', r));
+    const { fruits } = await firstWave;
+    let scored = false;
+    alice.game.on('score:update', () => (scored = true));
+    // A swipe in the top-left corner, naming every fruit in the wave.
+    alice.game.emit('slice', { fruitIds: fruits.map((f) => f.id), from: { x: 0, y: 0 }, to: { x: 1, y: 1 }, swipe: 1 });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(scored).toBe(false);
   });
 
   it('refuses newcomers mid-game but lets a refreshed player back in', async () => {

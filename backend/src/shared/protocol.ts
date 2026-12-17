@@ -13,15 +13,43 @@ export interface PlayerView {
   score: number;
 }
 
-/** A fruit in the room's 100×100 play field, in field units (not pixels). */
-export interface FruitView {
+/**
+ * The play field, in field units: x grows rightwards, y downwards, (0, 0) is the top-left corner.
+ * The server is the authority; clients take it from their seat and never assume it.
+ */
+export interface World {
+  width: number;
+  height: number;
+  /** Units per second squared, pulling towards +y. */
+  gravity: number;
+}
+
+export interface FieldPoint {
+  x: number;
+  y: number;
+}
+
+/**
+ * A fruit in flight, sent once at launch. Its position at any moment follows from these numbers
+ * alone (a ballistic arc under the world's gravity), so clients animate it themselves and the
+ * server checks slices against the same arc.
+ */
+export interface LaunchedFruit {
   id: string;
   name: string;
   symbol: string;
-  x: number;
-  y: number;
+  /** Hit radius in field units; the drawn fruit fills the same circle. */
   radius: number;
-  score: number;
+  x0: number;
+  y0: number;
+  /** Units per second. */
+  vx: number;
+  vy: number;
+  /** Radians, and radians per second. */
+  angle0: number;
+  spin: number;
+  /** Server clock, ms since the epoch. May be slightly in the future (a wave staggers its fruit). */
+  launchedAt: number;
 }
 
 /**
@@ -54,6 +82,7 @@ export interface Seat {
   players: PlayerView[];
   isGameStarted: boolean;
   endTime?: number;
+  world: World;
 }
 
 export interface CreateRoomPayload {
@@ -67,8 +96,13 @@ export interface JoinRoomPayload {
   rejoinToken?: string;
 }
 
+/** One stretch of a swipe and the fruit the client saw it cut. The server checks each one. */
 export interface SlicePayload {
-  fruitId: string;
+  fruitIds: string[];
+  from: FieldPoint;
+  to: FieldPoint;
+  /** Counts up per swipe (pointer down to up), so fruit cut in one swipe make a combo. */
+  swipe: number;
 }
 
 export interface ClientToServerEvents {
@@ -86,9 +120,12 @@ export interface ServerToClientEvents {
   /** The room's roster changed: someone joined, left, or ownership moved. */
   'players:update': (data: { players: PlayerView[] }) => void;
   game_started: (data: { endTime: number }) => void;
-  'fruits:update': (data: { fruits: FruitView[] }) => void;
-  /** Sent to the slicer alone. */
-  'score:update': (data: { playerId: string; gained: number; total: number }) => void;
+  /** New fruit in flight; also sent to a player who (re)joins mid-round, with all fruit in the air. */
+  'fruits:launch': (data: { fruits: LaunchedFruit[]; serverNow: number }) => void;
+  /** Fruit someone cut: every client splits them along the cut. */
+  'fruits:sliced': (data: { ids: string[]; by: string; from: FieldPoint; to: FieldPoint }) => void;
+  /** Sent to the slicer alone. `combo` is the fruit count of the current swipe once it reaches 3, else 0. */
+  'score:update': (data: { playerId: string; gained: number; total: number; combo: number }) => void;
   'leaderboard:update': (data: { leaderboard: PlayerView[] }) => void;
   'game:end': (data: { leaderboard: PlayerView[] }) => void;
   /** The room is gone (closed by the owner, or idle too long); every page goes back to the lobby. */
