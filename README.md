@@ -224,3 +224,18 @@ The pages (`landing.js`, `game.js`, `renderer.js`) only read and write the DOM. 
 phases, what each shows, and the side effects of each change), `session.js` (seats per tab and per
 browser). Refusals from the server carry a `code` (`protocol.ts` `RefusalCode`); clients decide on the
 code, never on the message text.
+
+## Where this copy is published
+
+This copy is a fork: `origin` is https://github.com/avidrucker/fruit-ninja (public) and `upstream` is the
+original, https://github.com/mberrishdev/fruit-ninja. Only `main` and `local-play` are published; agents'
+side branches stay on this machine. Publish `local-play` after merging finished work into it:
+
+```sh
+git push origin local-play
+```
+
+Commits use the personal GitHub private address (set in this repo's git config), never a work email.
+Pushes sign in as the personal `avidrucker` account through a helper in this repo's git config, so
+the machine's active `gh` account is left alone. To take upstream changes:
+`git fetch upstream && git merge upstream/main`.
