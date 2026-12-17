@@ -16,7 +16,7 @@
 // Exit 0 only if every stage came out as required. Words follow the rgnv vocabulary: assertions
 // pass/fail, runs are green/red, mutants are killed/survived/non-viable, kills are exact or not.
 
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -94,10 +94,11 @@ const apply = (b, reverse = false) => {
   git("apply", ...flags, b.file);
   applied = reverse ? null : b;
 };
-// Interrupted (Ctrl-C, kill): reverse the applied break before exiting, so the tree is never left
-// broken. A run in progress finishes first (it is synchronous), at most one suite's time limit.
+// Interrupted (Ctrl-C, kill): stop the running suite, reverse the applied break, exit. Suites run
+// asynchronously so this happens at once, not after the run.
 for (const signal of ["SIGINT", "SIGTERM"])
   process.on(signal, () => {
+    current?.kill("SIGKILL");
     if (applied) {
       const name = applied.name;
       try {
@@ -112,11 +113,28 @@ for (const signal of ["SIGINT", "SIGTERM"])
 
 // ---------- one run ----------
 let runCounter = 0;
+/** The suite process running now, so an interrupt can stop it. */
+let current = null;
+
+/** Runs a command to the end (or its time limit) without blocking, so signals are handled at once. */
+function exec(cmd, args, { cwd, env, limit }) {
+  return new Promise((resolve) => {
+    const child = spawn(cmd, args, { cwd, env, stdio: ["ignore", "ignore", "ignore"] });
+    current = child;
+    let timedOut = false;
+    const timer = limit ? setTimeout(() => ((timedOut = true), child.kill("SIGKILL")), limit) : null;
+    child.on("exit", (status) => {
+      if (timer) clearTimeout(timer);
+      current = null;
+      resolve({ status, timedOut });
+    });
+  });
+}
 /** Runs a suite once; returns failing test names and whether the run measured anything. */
-function runSuite(name) {
+async function runSuite(name) {
   const suite = SUITES[name];
   if (suite.prepare) {
-    const p = spawnSync(suite.prepare.cmd, suite.prepare.args, { cwd: join(root, suite.prepare.cwd), encoding: "utf8" });
+    const p = await exec(suite.prepare.cmd, suite.prepare.args, { cwd: join(root, suite.prepare.cwd), env: process.env });
     if (p.status !== 0) return { valid: false, reason: "exception: prepare failed", nonViable: true, failed: new Set(), messages: "" };
   }
   const file = join(out, `run-${++runCounter}.json`);
@@ -124,15 +142,12 @@ function runSuite(name) {
   const env = { ...process.env, ...(suite.esm ? { NODE_OPTIONS: "--experimental-vm-modules" } : {}) };
   const started = Date.now();
   const limit = RUN_LIMIT_MS ?? suite.limitMs;
-  const proc = spawnSync(jestOf(suite.cwd), [...suite.args, "--silent", "--json", `--outputFile=${file}`], {
+  const proc = await exec(jestOf(suite.cwd), [...suite.args, "--silent", "--json", `--outputFile=${file}`], {
     cwd: join(root, suite.cwd),
     env,
-    encoding: "utf8",
-    timeout: limit,
-    killSignal: "SIGKILL",
+    limit,
   });
-  if (proc.error && /ETIMEDOUT/.test(String(proc.error.code)))
-    return { valid: true, timeout: true, failed: new Set(), messages: "", seconds: limit / 1000 };
+  if (proc.timedOut) return { valid: true, timeout: true, failed: new Set(), messages: "", seconds: limit / 1000 };
   const seconds = Math.round((Date.now() - started) / 100) / 10;
   if (!existsSync(file)) return { valid: false, reason: "exception: no jest report", failed: new Set(), messages: "" };
   const report = JSON.parse(readFileSync(file, "utf8"));
@@ -200,7 +215,7 @@ if (startTree !== "") {
 // Harness self-check: the cheapest selected break, with a prediction known to be wrong.
 const probe = breaks.find((b) => b.arm !== "neutral") ?? breaks[0];
 apply(probe);
-const probeRun = runSuite(probe.suite);
+const probeRun = await runSuite(probe.suite);
 apply(probe, true);
 const probeResult = classify(probeRun, { ...probe, kill: ["__deliberately wrong prediction__"], message: [] });
 if (treeState() !== startTree) {
@@ -218,7 +233,7 @@ const baselineNames = {};
 for (const s of suites) {
   let green = 0;
   for (let i = 0; i < RUNS; i++) {
-    const r = runSuite(s);
+    const r = await runSuite(s);
     if (r.valid && !r.nonViable && r.failed.size === 0) green++;
     else fail(`baseline ${s} run ${i + 1}: ${r.valid ? [...r.failed].join("; ") : r.reason}`);
     baselineNames[s] = r.total;
@@ -238,7 +253,7 @@ for (const b of breaks) {
     continue;
   }
   for (let i = 0; i < RUNS; i++) {
-    const r = runSuite(b.suite);
+    const r = await runSuite(b.suite);
     outcomes.push(classify(r, b));
     failedSets.push(r.failed);
     say(`    mutant:${b.name} run ${i + 1}: ${outcomes.at(-1).slice(0, 100)} (${r.seconds}s)`);
@@ -247,7 +262,7 @@ for (const b of breaks) {
   const clean = treeState() === startTree;
   let restoredGreen = 0;
   for (let i = 0; i < RUNS; i++) {
-    const r = runSuite(b.suite);
+    const r = await runSuite(b.suite);
     if (r.valid && !r.nonViable && r.failed.size === 0) restoredGreen++;
   }
   const expected = b.arm === "neutral" ? "survived" : "killed exact";
