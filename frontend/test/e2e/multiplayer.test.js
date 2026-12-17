@@ -186,7 +186,8 @@ test("two players: create, join, refresh, step away and rejoin, play twice, leav
     for (const p of [alice.page, bob.page]) {
       const box = await p.locator("#gameContainer canvas").boundingBox();
       const viewport = p.viewportSize();
-      expect(box.width).toBeGreaterThan(viewport.width * 0.6);
+      if (box.width <= viewport.width * 0.6)
+        throw new Error(`the field fills most of the window: it is ${box.width}px wide in a ${viewport.width}px window`);
       expect(box.width / box.height).toBeCloseTo(16 / 9, 1);
     }
 
