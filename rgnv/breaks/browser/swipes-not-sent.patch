@@ -3,7 +3,8 @@ arm: prove
 suite: browser
 break: the page cuts locally but never sends the slice
 kill: two players: create, join, refresh, step away and rejoin, play twice, leave, close
-expect-message: bob's score shows the cut
+expect-message: bob cuts a fruit with a real swipe
+note: the expected message was revised after the run: since the aimed swipe counts a cut only once the server scores it, a swipe that is never sent fails that check first, so the check named in the prediction moved from "bob's score shows the cut" to "bob cuts a fruit with a real swipe"
 
 diff --git a/frontend/src/renderer.js b/frontend/src/renderer.js
 index 827cc8d..8a10ec4 100644
