@@ -78,6 +78,21 @@ describe('the world and the fruit', () => {
   it('uses every fruit type', () => {
     expect(new Set(launches(500).map((f) => f.name)).size).toBe(FRUIT_TYPES.length);
   });
+
+  it('names every type, each name different (the browser picks its juice colour by name)', () => {
+    for (const t of FRUIT_TYPES) expect(t.name).not.toBe('');
+    expect(new Set(FRUIT_TYPES.map((t) => t.name)).size).toBe(FRUIT_TYPES.length);
+  });
+
+  it('picks the last type, not none, for a generator that returns 1', () => {
+    expect(launchFruit(() => 1, ids, 0).name).toBe(FRUIT_TYPES[FRUIT_TYPES.length - 1].name);
+  });
+
+  it('spreads each type over its whole ±5% size range', () => {
+    const ratios = launches(500).map((f) => f.radius / FRUIT_TYPES.find((t) => t.name === f.name)!.radius);
+    expect(Math.min(...ratios)).toBeLessThan(0.96);
+    expect(Math.max(...ratios)).toBeGreaterThan(1.04);
+  });
 });
 
 describe('the arc (the contract the browser shares, arc-cases.json)', () => {
@@ -142,10 +157,30 @@ describe('launchFruit: lobbed from the bottom and the sides', () => {
     }
   });
 
+  it('throws bottom fruit from the middle 70% of the bottom edge, some peaking left of the start and some right', () => {
+    for (const f of bottom) {
+      expect(f.x0).toBeGreaterThanOrEqual(0.15 * W - 1e-6);
+      expect(f.x0).toBeLessThanOrEqual(0.85 * W + 1e-6);
+    }
+    // Away from the clamp at 20%–80% of the width, where the drift shows unaltered.
+    const middle = bottom.filter((f) => f.x0 > 0.4 * W && f.x0 < 0.6 * W);
+    expect(middle.some((f) => apexOf(f).x < f.x0 - 0.1 * W)).toBe(true);
+    expect(middle.some((f) => apexOf(f).x > f.x0 + 0.1 * W)).toBe(true);
+  });
+
+  it('starts fruit turned any way round', () => {
+    for (const f of all) {
+      expect(f.angle0).toBeGreaterThanOrEqual(0);
+      expect(f.angle0).toBeLessThan(2 * Math.PI);
+    }
+    expect(Math.max(...all.map((f) => f.angle0))).toBeGreaterThan(1.9 * Math.PI);
+  });
+
   it('peaks side fruit high, in the half of the field they were thrown from', () => {
     for (const f of [...left, ...right]) {
       const apex = apexOf(f);
       expect(apex.y).toBeLessThanOrEqual(0.25 * H + 1e-6);
+      expect(apex.y).toBeGreaterThanOrEqual(0.08 * H - 1e-6);
       const reach = f.x0 < 0 ? apex.x : W - apex.x;
       expect(reach).toBeGreaterThanOrEqual(0.25 * W - 1e-6);
       expect(reach).toBeLessThanOrEqual(0.5 * W + 1e-6);
@@ -192,6 +227,18 @@ describe('isGone', () => {
     expect(isGone(fruit({ x0: -8, vx: 10 }), 0)).toBe(false);
     expect(isGone(fruit({ x0: W + 9, vx: 10 }), 0)).toBe(true);
     expect(isGone(fruit({ x0: W + 8, vx: -10 }), 0)).toBe(false);
+  });
+  it('a fruit still coming in from far past a side is not gone', () => {
+    expect(isGone(fruit({ x0: -30, vx: 10 }), 0)).toBe(false);
+    expect(isGone(fruit({ x0: W + 30, vx: -10 }), 0)).toBe(false);
+  });
+  it('a fruit leaving past a side is not gone while part of it is still in the field', () => {
+    expect(isGone(fruit({ x0: -5, vx: -10 }), 0)).toBe(false);
+    expect(isGone(fruit({ x0: W + 5, vx: 10 }), 0)).toBe(false);
+  });
+  it('a fruit rising from far below the field is not gone, however late it was launched', () => {
+    const deep = fruit({ y0: H + 30, vy: -100, launchedAt: 5000 });
+    expect(isGone(deep, 5010)).toBe(false);
   });
 });
 
@@ -254,6 +301,22 @@ describe('wasCut: the server checks the swipe really passed over the fruit', () 
     expect(wasCut(fast, ...segment(positionAt(fast, now - 200)), now)).toBe(true);
     expect(wasCut(fast, ...segment(positionAt(fast, now - 600)), now)).toBe(false);
     void old;
+  });
+
+  it('accepts a swipe within the tolerance of a fruit that does not move, and refuses one just past it', () => {
+    const still = { ...WORLD, gravity: 0 };
+    const at = (off: number) => [{ x: 60, y: 45 - off }, { x: 100, y: 45 - off }] as const;
+    expect(wasCut(hovering, ...at(hovering.radius + SLICE_TOLERANCE - 0.1), now, still)).toBe(true);
+    expect(wasCut(hovering, ...at(hovering.radius + SLICE_TOLERANCE + 0.1), now, still)).toBe(false);
+  });
+
+  it('looks back the whole window, up to and including SLICE_WINDOW_MS', () => {
+    const still = { ...WORLD, gravity: 0 };
+    // So fast that only the sample at exactly SLICE_WINDOW_MS back lies within reach of the swipe.
+    const fast = fruit({ x0: 0, y0: 45, vx: 1000, vy: 0, launchedAt: 0 });
+    const then = positionAt(fast, now - SLICE_WINDOW_MS, still);
+    const point = { x: then.x - 9, y: then.y };
+    expect(wasCut(fast, point, point, now, still)).toBe(true);
   });
 
   it('refuses a swipe nowhere near the fruit', () => {

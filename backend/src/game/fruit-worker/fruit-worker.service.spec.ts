@@ -52,6 +52,13 @@ describe('FruitWorkerService', () => {
         }
     });
 
+    it('spreads a wave over its quarter second rather than throwing every fruit at once', () => {
+      worker.startGameForRoom('AAAAAA', ROUND_MS);
+      jest.advanceTimersByTime(ROUND_MS);
+      const delays = waves.flatMap((w) => w.fruits.map((f) => f.launchedAt - w.at));
+      expect(Math.max(...delays)).toBeGreaterThan(WAVE_STAGGER_MS / 2);
+    });
+
     it('grows over the round: bigger waves, closer together, at the end than at the start', () => {
       worker.startGameForRoom('AAAAAA', ROUND_MS);
       jest.advanceTimersByTime(ROUND_MS);
