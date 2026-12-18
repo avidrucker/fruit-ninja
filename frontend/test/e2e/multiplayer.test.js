@@ -134,6 +134,7 @@ async function eventually(what, read, expected, timeout = 5000) {
 
 /** One aimed swipe at the slowest fruit in view; true once the swiping page shows it cut. */
 async function sliceOne(page) {
+  const scoreBefore = await page.locator("#score").textContent();
   const before = await page.evaluate(() => globalThis.__fruitNinja.view());
   const target = before.fruits.filter((f) => f.inField).sort((a, b) => Math.abs(a.vy) - Math.abs(b.vy))[0];
   if (!target || Math.abs(target.vy) > 60) {
@@ -144,7 +145,14 @@ async function sliceOne(page) {
   await page.mouse.down();
   await page.mouse.move(target.x + target.r * 2.5, target.y, { steps: 4 });
   await page.mouse.up();
-  return page.evaluate((id) => !globalThis.__fruitNinja.view().fruits.some((f) => f.id === id), target.id);
+  // A cut counts only once the server has scored it: a fruit that merely fell out of view, or a
+  // cut the server refused, is not one.
+  const score = () => page.locator("#score").textContent().then(Number);
+  for (let i = 0; i < 10; i++) {
+    if ((await score()) > Number(scoreBefore)) return true;
+    await page.waitForTimeout(100);
+  }
+  return false;
 }
 
 const roster = (page) => page.locator("#playerList .player").allTextContents();
@@ -188,7 +196,8 @@ test("two players: create, join, refresh, step away and rejoin, play twice, leav
       const viewport = p.viewportSize();
       if (box.width <= viewport.width * 0.6)
         throw new Error(`the field fills most of the window: it is ${box.width}px wide in a ${viewport.width}px window`);
-      expect(box.width / box.height).toBeCloseTo(16 / 9, 1);
+      if (Math.abs(box.width / box.height - 16 / 9) >= 0.05)
+        throw new Error(`the field is 16:9: it is ${box.width}x${box.height}px`);
     }
 
     if (round === 1) {
