@@ -45,12 +45,19 @@ describe("splitHalves", () => {
     expect([a.angle, b.angle]).toEqual([1.2, 1.2]);
     expect(Math.sign(a.spin)).toBe(-Math.sign(b.spin));
   });
+  test("spins the halves away visibly, at least 2 radians per second", () => {
+    for (const h of splitHalves(fruit, 0.7)) expect(Math.abs(h.spin)).toBeGreaterThanOrEqual(2);
+  });
 });
 
 describe("stepBody", () => {
   test("moves and spins, and gravity speeds the fall", () => {
     const b = stepBody({ x: 0, y: 0, vx: 10, vy: -20, angle: 1, spin: 2 }, 0.5, 40);
     expect(b).toEqual({ x: 5, y: 0, vx: 10, vy: 0, angle: 2, spin: 2 });
+  });
+  test("moves down by the step's new falling speed", () => {
+    const b = stepBody({ x: 0, y: 0, vx: 0, vy: 10, angle: 0, spin: 0 }, 0.5, 40);
+    expect([b.y, b.vy]).toEqual([15, 30]);
   });
 });
 
@@ -69,6 +76,21 @@ describe("juiceDrops", () => {
     const drops = juiceDrops({ x: 0, y: 0 }, 0, 50, seq(0.1, 0.5, 0.9, 0.3, 0.7));
     expect(drops.every((d) => d.vx > 0)).toBe(true);
   });
+  test("vary from slow, small and 0.8 rad to one side, to fast, large and 0.8 rad to the other, all lifted 10 units/s", () => {
+    // Without the lift, a drop's velocity is its speed along its direction.
+    const drop = (r) => {
+      const d = juiceDrops({ x: 0, y: 0 }, 0, 1, () => r)[0];
+      return { dir: Math.atan2(d.vy + 10, d.vx), speed: Math.hypot(d.vx, d.vy + 10), size: d.size };
+    };
+    const low = drop(0);
+    const high = drop(0.999);
+    expect(low.speed).toBeCloseTo(20);
+    expect(high.speed).toBeCloseTo(20 + 45 * 0.999);
+    expect(low.size).toBeCloseTo(0.4);
+    expect(high.size).toBeCloseTo(0.4 + 0.8 * 0.999);
+    expect([low.dir, high.dir].sort((a, b) => a - b)).toEqual([expect.closeTo(-0.8, 6), expect.closeTo(0.8 * 0.998, 6)]);
+    expect(drop(0.5)).toEqual({ dir: expect.closeTo(0, 6), speed: expect.closeTo(42.5, 6), size: expect.closeTo(0.8, 6) });
+  });
 });
 
 describe("trailSegments", () => {
@@ -78,6 +100,13 @@ describe("trailSegments", () => {
     expect(segs).toHaveLength(2);
     expect(segs[1].width).toBeGreaterThan(segs[0].width);
     expect(segs[1].alpha).toBe(1);
+  });
+  test("joins each point to the one before it, narrowing and fading in step with age", () => {
+    const older = 1 - 60 / TRAIL_MS;
+    expect(trailSegments(pts, 120)).toEqual([
+      { from: pts[0], to: pts[1], width: expect.closeTo(1.6 * older, 9), alpha: expect.closeTo(older, 9) },
+      { from: pts[1], to: pts[2], width: 1.6, alpha: 1 },
+    ]);
   });
   test("drops points older than the trail's life", () => {
     expect(trailSegments(pts, 60 + TRAIL_MS + 1)).toEqual([]);
@@ -98,6 +127,7 @@ describe("shakeOffset", () => {
     expect(shakeOffset(100, 200, 2, one)).toEqual({ x: 1, y: 1 });
     expect(shakeOffset(200, 200, 2, one)).toEqual({ x: 0, y: 0 });
     expect(shakeOffset(-1, 200, 2, one)).toEqual({ x: 0, y: 0 });
+    expect(shakeOffset(300, 200, 2, one)).toEqual({ x: 0, y: 0 });
   });
 });
 
@@ -110,5 +140,10 @@ describe("soundPreference", () => {
     expect(soundPreference(store).on()).toBe(true);
     expect(pref.toggle()).toBe(false);
     expect(pref.on()).toBe(false);
+  });
+  test("keeps the choice under the key earlier versions used, so a player's setting survives an update", () => {
+    const store = memoryStore();
+    store.setItem("fruitNinja.sound", "on");
+    expect(soundPreference(store).on()).toBe(true);
   });
 });

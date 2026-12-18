@@ -1,9 +1,14 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { isGone, positionAt, velocityAt } from "../../src/lib/arc.js";
 import { serverClock } from "../../src/lib/clock.js";
 
 // The same cases the server's formula is tested against: the two must agree.
-const cases = JSON.parse(readFileSync(new URL("../../../backend/src/shared/arc-cases.json", import.meta.url), "utf8"));
+// Searched for upward, not at a fixed depth: Stryker runs this test from a copy of frontend/ two
+// folders deeper (.stryker-tmp/sandbox-*/), where a fixed "../../../backend" misses.
+const casesUrl = ["../../../", "../../../../../"]
+  .map((up) => new URL(`${up}backend/src/shared/arc-cases.json`, import.meta.url))
+  .find((url) => existsSync(url));
+const cases = JSON.parse(readFileSync(casesUrl, "utf8"));
 
 describe("positionAt (shared with the server, arc-cases.json)", () => {
   test.each(cases.positions)("at %j", ({ now, x, y, angle }) => {
@@ -31,6 +36,17 @@ describe("isGone at the sides", () => {
     expect(isGone(f({ x0: -8, vx: 10 }), 0, cases.world)).toBe(false);
     expect(isGone(f({ x0: 169, vx: 10 }), 0, cases.world)).toBe(true);
     expect(isGone(f({ x0: 168, vx: -10 }), 0, cases.world)).toBe(false);
+  });
+  test("a fruit still coming in from far past a side is not gone", () => {
+    expect(isGone(f({ x0: -30, vx: 10 }), 0, cases.world)).toBe(false);
+    expect(isGone(f({ x0: 190, vx: -10 }), 0, cases.world)).toBe(false);
+  });
+  test("a fruit leaving past a side is not gone while part of it is still in the field", () => {
+    expect(isGone(f({ x0: -5, vx: -10 }), 0, cases.world)).toBe(false);
+    expect(isGone(f({ x0: 165, vx: 10 }), 0, cases.world)).toBe(false);
+  });
+  test("a fruit rising from far below the field is not gone", () => {
+    expect(isGone(f({ y0: cases.world.height + 30, vy: -100 }), 10, cases.world)).toBe(false);
   });
 });
 
