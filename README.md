@@ -45,21 +45,21 @@ A stunning real-time multiplayer fruit ninja game with modern UI design, room-ba
 
 ### Prerequisites
 - Node.js 16+ 
-- npm or yarn
+- pnpm (`corepack enable pnpm`, or see https://pnpm.io/installation)
 
 ### 1. Backend Setup
 \`\`\`bash
 cd backend
-npm install
-npm run start:dev
+pnpm install
+pnpm start:dev
 \`\`\`
 **Backend runs on:** http://localhost:3000
 
 ### 2. Frontend Setup
 \`\`\`bash
 cd frontend
-npm install
-npm start
+pnpm install
+pnpm start
 \`\`\`
 **Frontend runs on:** http://localhost:3050
 
