@@ -55,10 +55,10 @@ describe('Requirements: fruit', () => {
     'REQ issue 15: every fruit type has its one agreed size, matching Fruit Ninja\'s relative sizes [UNDEFINED: the sizes are not measured yet: no source found gives Fruit Ninja\'s fruit sizes as numbers]',
   );
 
-  gap('issue 18: the game has the 13 agreed fruit types', () => {
+  gap('issue 18: the game has the 14 agreed fruit types', () => {
     const agreed = [
       'Watermelon', 'Apple', 'Banana', 'Orange', 'Green Apple', 'Mango', 'Pineapple',
-      'Coconut', 'Strawberry', 'Kiwi', 'Lemon', 'Pear', 'Peach',
+      'Coconut', 'Strawberry', 'Kiwi', 'Lemon', 'Pear', 'Peach', 'Lime',
     ];
     const have = new Set(FRUIT_TYPES.map((t) => t.name));
     expect(agreed.filter((name) => !have.has(name))).toEqual([]);
