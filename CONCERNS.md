@@ -180,3 +180,9 @@ Things noticed in this repository that could be a bug, a problem or a point of c
 - **What:** `SIZE_JITTER = 0.05` in `backend/src/game/fruit-physics.ts`: each fruit's radius is its type's radius changed by up to 5% either way.
 - **How it is known:** Read, commit `f110738`.
 - **Why it matters:** Avi decided there should be no random size change at all (issue 15, "Slow the fruit a little; one fixed size per fruit type, similar across types, bananas a little bigger").
+
+### C-032: The two-player browser test failed on GitHub's runner and passed here
+- **What:** in the `tests` workflow's `browser` job, `frontend/test/e2e/multiplayer.test.js` failed at the step "bob cuts a fruit with a real swipe" (expected true, received false) after 13.6 seconds.
+- **How it is known:** Observed, 2026-12-26: failed in 1 of 1 runs on GitHub's `ubuntu-latest` runner (commit `1b8c5cb`); passed in 3 of 3 runs in Claude's workspace, each time with the installed Google Chrome given as `HEADLESS_SHELL`.
+- **Not known:** whether it fails every time there, and why. A guess, not checked: the test was written for Playwright's headless shell, and the runner's full Chrome without a graphics card may draw too slowly for the swipe to land.
+- **Why it matters:** a check that fails for reasons other than a broken game trains people to ignore it.
