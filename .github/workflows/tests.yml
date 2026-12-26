@@ -1,0 +1,54 @@
+name: tests
+
+# Runs every automated check of the repository on every push to any branch and on every pull request.
+# "checks" is ./check.sh: types, lint, unit and integration tests, and the backend build, for both halves.
+# "browser" adds the two-player game in a real headless browser.
+# The run fails when any check fails.
+on:
+  push:
+  pull_request:
+
+# Reads the code; changes nothing.
+permissions:
+  contents: read
+
+# A new push to the same branch or pull request stops the run of the push before it.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The lock files are in pnpm's version 9 format, which pnpm 10 reads.
+      - name: Install pnpm
+        run: npm install --global pnpm@10.28.0
+      - name: Install dependencies
+        run: |
+          (cd backend && pnpm install --frozen-lockfile --ignore-scripts)
+          (cd frontend && pnpm install --frozen-lockfile --ignore-scripts)
+      - name: All checks
+        run: ./check.sh
+
+  browser:
+    name: browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install pnpm
+        run: npm install --global pnpm@10.28.0
+      - name: Install dependencies
+        run: |
+          (cd backend && pnpm install --frozen-lockfile --ignore-scripts)
+          (cd frontend && pnpm install --frozen-lockfile --ignore-scripts)
+      - name: Build the backend
+        run: cd backend && ./node_modules/.bin/nest build
+      # The browser test looks for Playwright's headless shell in a macOS folder; here it is told to use the
+      # runner's own Chrome.
+      - name: Two-player browser test
+        run: cd frontend && HEADLESS_SHELL="$(command -v google-chrome)" pnpm run test:e2e
