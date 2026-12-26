@@ -217,7 +217,15 @@ cd frontend && pnpm install --ignore-scripts && node server.js                  
 | `pnpm run mutate` | both | Stryker: changes the code thousands of ways and lists changes no test notices (report in `reports/mutation/`) |
 | `node rgnv/run.mjs` | root | RGNV: each patch in `rgnv/breaks/` makes one claimed fact false and names, in advance, the tests that must fail; the run checks they fail exactly so, then restores the code. Needs a committed tree; the browser suite takes ~25 min |
 
-### Requirements and their tests
+### Fruit drawings
+
+Every fruit is drawn from an image file shipped with the game, in `frontend/assets/fruit`, so every device shows
+the same fruit. The drawings are from Noto Emoji, under the Apache License 2.0; that folder's `README.md` says
+where each file came from, and holds the notice and the license text. Only if a fruit type has no file, or its
+file cannot be loaded, does the game fall back to the device's own emoji font, and it says so in the browser's
+console.
+
+## Requirements and their tests
 
 Each decision about how the game should behave has one test named `REQ issue N: ...`, where N is the GitHub
 issue that holds the decision. They live in three files:
@@ -243,9 +251,9 @@ The command fails if a met requirement breaks, or if a gap closes while still ma
 `cd frontend && pnpm run fruit-sizes` (after `cd backend && pnpm run build`) draws one fruit of every type with
 the game's own renderer, standing still on a 1280 × 720 playfield, and writes `frontend/tools/out/fruit-sizes.png`
 and `fruit-sizes.json`. Beside each fruit: its radius in field units and pixels, the width of the circle a swipe
-must touch, and the measured width and height of what the emoji covers. Run it again after changing a size to
-see the change. The emoji are drawn in the font of the browser the script runs in; other devices draw them
-differently.
+must touch, and the measured width and height of what the drawing covers. Run it again after changing a size to
+see the change. The fruit are drawn from the image files in `frontend/assets/fruit`, so the picture is the same
+on every device.
 
 `node tools/fruit-sizes.mjs --proposal tools/hitbox-proposal.json` draws other hit shapes in green over the same
 picture, to look at before building them: an oval around a fruit's drawing, or today's circle moved onto the

@@ -209,3 +209,32 @@ Things noticed in this repository that could be a bug, a problem or a point of c
 - **How it is known:** Measured, 2026-12-26, commit `0010e64` plus the `fruit-sizes` script: `cd frontend && pnpm run fruit-sizes`, in Google Chrome on Linux (Noto Color Emoji). Other devices draw other emoji shapes, so their numbers will differ.
 - **Why it matters:** a swipe through the visible top or bottom of a fruit can miss; and "the size of a fruit" has two answers, the hit circle and the picture. Avi is about to choose a size for every fruit (issue 15), and needs to say which of the two he is choosing.
 - **What would settle it:** Avi deciding whether a size means the hit circle or the drawn picture, and whether the two should match.
+
+### C-037: Follows C-036. Fruit are now drawn from image files, unstretched, so every drawn size changed
+- **What:** with issue 33's change, each fruit is drawn from its Noto image file in its true proportions. Before, the device's emoji was stretched to a square. Measured on the same 1280 × 720 playfield, every fruit is now 5% to 6% wider and 4% to 8% shorter than before: the apple was 124 × 148 px and is 131 × 140 px; the watermelon was 165 × 159 px and is 174 × 146 px. The hit circles are unchanged.
+- **How it is known:** Measured, 2026-12-26, `cd frontend && pnpm run fruit-sizes` before the change (commit `6fd3deb`) and after it, Google Chrome on Linux.
+- **Why it matters:** Avi reviewed ten proposed hit shapes on pictures of the old, stretched drawings. Shapes fitted to a drawing follow the new drawings by themselves; the changes Avi gave in pixels (banana, grapes, strawberry, cherry) were judged against the old ones and need a second look.
+- **What would settle it:** Avi looking at the regenerated proposal picture.
+- **Related:** issue 32, "Hit shapes that fit the drawn fruit: ovals, and circles centred on the fruit's body".
+
+### C-038: The image drawing is tested in one browser only
+- **What:** the browser test that proves every fruit type is drawn from its image file runs in Google Chrome. Firefox and Safari (every iPhone browser) are not tested. The drawings state no size of their own, and the code gives them one because some browsers are reported not to draw such an image into a canvas; that the code's remedy works there is not shown.
+- **How it is known:** stated by Claude, who wrote it, 2026-12-26. The claim about other browsers is from memory, not from a test.
+- **Why it matters:** if a browser cannot draw the image, the game falls back to that device's emoji font and logs an error, which brings back the differing drawings issue 33 removes, on exactly the devices where they differ most.
+- **What would settle it:** opening the game on an iPhone and in Firefox, and reading the browser's console for the fallback message.
+
+
+### C-039: Follows C-033. The browser test's swipe step has now failed 5 of 8 runs on GitHub
+- **What:** the `browser` job fails at the same step as C-032, "bob cuts a fruit with a real swipe" (expected true, received false). Counted on GitHub's runner so far: before issue 33's change, 2 failures in 4 runs (runs 51960187773 and 51960664926 failed; 51960423548 and 51961975914 passed). On issue 33's branch at commit `42fa0b1`, 3 failures in 4 runs (51978725971 failed twice; 51978690550 failed, then passed when run again). C-033's "failed once and passed once" is out of date.
+- **How it is known:** Observed, 2026-12-26. In Claude's workspace the same test passed 5 of 5 runs on that commit.
+- **Not known:** whether issue 33's change makes the step fail more often. It fails at a step that comes before the new image check and failed there before the change, but 3 of 4 against 2 of 4 is too few runs to tell either way.
+- **Why it matters:** the pull request for issue 33 shows a red check that says nothing certain about the change.
+- **What would settle it:** running the job many times on both commits and comparing; or finding why the swipe misses on that runner (the guess in C-032 is still unchecked).
+
+### C-040: Follows C-039. Larger fruit pictures went with more browser test failures on GitHub; pictures are kept at 128 px
+- **What:** the `browser` job's results on GitHub's runner, by the size of the square each fruit picture is drawn into: before issue 33 (emoji text, about 128 px), 2 failures in 8 runs on `integration`; issue 33 at 256 px (commits `42fa0b1`, `811ce95`), 5 failures in 6 runs, at the steps "bob cuts a fruit with a real swipe" and "alice sees the fruit split"; issue 33 at 128 px (commit `cd4ee6a`), 1 failure in 4 runs. C-039's count of 5 in 8 mixed the first two groups.
+- **How it is known:** Observed, 2026-12-26, from the runs listed for those commits. In Claude's workspace the test passed every time at both sizes, including 4 of 4 runs held to one CPU core, so the failure is not reproduced here.
+- **Not known:** why. A guess, not checked: GitHub's runner has no graphics card, larger pictures cost more to draw there, frames come late and the test's swipe misses. The run counts are small; they fit the guess and do not prove it.
+- **What was done:** pictures are kept at 128 px, which is about what the old emoji pictures were, so sharpness is no worse than before issue 33. This is Claude's judgement, for Avi to confirm.
+- **Why it matters:** on a large or high-density screen, a 128 px picture drawn at 150 px or more looks slightly soft; 256 px would be sharper. And the browser test still fails about one run in four for a reason nobody has found.
+- **What would settle it:** finding why the swipe misses on that runner; then choosing the picture size on how it looks, not on what the test tolerates.

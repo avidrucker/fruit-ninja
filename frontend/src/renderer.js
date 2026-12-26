@@ -1,6 +1,7 @@
 // @ts-check
 import { isGone, positionAt, velocityAt } from "./lib/arc.js";
 import { serverClock } from "./lib/clock.js";
+import { fruitPictureFile } from "./lib/fruit-pictures.js";
 import { segmentHitsCircle } from "./lib/geometry.js";
 import {
   DEFAULT_JUICE,
@@ -20,9 +21,13 @@ import { createSound } from "./sound.js";
 /** @typedef {import('./lib/protocol.js').FieldPoint} FieldPoint */
 /** @typedef {import('./lib/juice.js').Body} Body */
 
-/** Drawn emoji fill about 87% of their box, so the box is a little larger than the hit circle. */
+/** A fruit's picture has empty space around the fruit, so its square is a little larger than the hit circle. */
 const GLYPH_BOX = 1.15;
-const GLYPH_PX = 128;
+/**
+ * Each fruit's picture is drawn once into a square this many pixels wide, and reused. About the size the
+ * old emoji pictures were. At 256 the browser test failed far more often on a machine with no graphics card.
+ */
+const PICTURE_PX = 128;
 const STAIN_MS = 3000;
 const SHAKE_MS = 250;
 
@@ -47,8 +52,8 @@ export default class FruitNinjaRenderer {
     this.fruits = new Map();
     /** Fruit this page has cut and not yet heard back about, so they are not cut twice. */
     this.cutHere = new Set();
-    /** @type {Map<string, import('pixi.js').Texture>} */
-    this.textures = new Map();
+    /** One picture per fruit type, by type name. @type {Map<string, { texture: import('pixi.js').Texture, drawnFrom: "loading" | "image" | "device font" }>} */
+    this.pictures = new Map();
     /** @type {{ body: Body, sprite: import('pixi.js').Container, age: number }[]} */
     this.halves = [];
     /** @type {{ x: number, y: number, vx: number, vy: number, life: number, sprite: import('pixi.js').Graphics }[]} */
@@ -130,8 +135,8 @@ export default class FruitNinjaRenderer {
       this.app.destroy(true, { children: true, texture: false, baseTexture: false });
       this.app = null;
     }
-    for (const t of this.textures.values()) t.destroy(true);
-    this.textures.clear();
+    for (const p of this.pictures.values()) p.texture.destroy(true);
+    this.pictures.clear();
     this.fruits.clear();
     this.cutHere.clear();
     this.halves = [];
@@ -158,7 +163,7 @@ export default class FruitNinjaRenderer {
   /** @param {LaunchedFruit} fruit */
   addFruit(fruit) {
     if (this.fruits.has(fruit.id) || !this.app || !this.fruitLayer) return;
-    const sprite = new PIXI.Sprite(this.textureFor(fruit.symbol));
+    const sprite = new PIXI.Sprite(this.pictureFor(fruit).texture);
     sprite.anchor.set(0.5);
     const size = 2 * fruit.radius * GLYPH_BOX;
     sprite.width = size;
@@ -168,16 +173,65 @@ export default class FruitNinjaRenderer {
     this.fruits.set(fruit.id, { fruit, sprite });
   }
 
-  /** Each emoji is drawn once, large, and reused: sharp at any size and cheap per frame. @param {string} symbol */
-  textureFor(symbol) {
-    let texture = this.textures.get(symbol);
-    if (!texture) {
-      const text = new PIXI.Text(symbol, { fontFamily: "Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif", fontSize: GLYPH_PX });
-      texture = /** @type {import('pixi.js').Application} */ (this.app).renderer.generateTexture(text);
-      text.destroy();
-      this.textures.set(symbol, texture);
+  /**
+   * The picture for a fruit's type: the image file shipped in assets/fruit, so every device shows
+   * the same drawing. It is drawn once into a canvas and reused. The canvas is blank until the file
+   * has loaded; sprites made before then show the picture as soon as it arrives. Only if there is
+   * no file for the type, or it cannot be loaded, is the device's own emoji font used instead, and
+   * the console says so.
+   * @param {{ name: string, symbol: string }} fruit
+   */
+  pictureFor(fruit) {
+    const known = this.pictures.get(fruit.name);
+    if (known) return known;
+    const canvas = document.createElement("canvas");
+    canvas.width = PICTURE_PX;
+    canvas.height = PICTURE_PX;
+    const pen = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
+    const texture = PIXI.Texture.from(canvas);
+    /** @type {{ texture: import('pixi.js').Texture, drawnFrom: "loading" | "image" | "device font" }} */
+    const picture = { texture, drawnFrom: "loading" };
+    this.pictures.set(fruit.name, picture);
+
+    /** @param {string} why */
+    const useDeviceFont = (why) => {
+      console.error(`Fruit "${fruit.name}" is drawn with this device's emoji font: ${why}`);
+      pen.font = `${PICTURE_PX * 0.8}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+      pen.textAlign = "center";
+      pen.textBaseline = "middle";
+      pen.fillText(fruit.symbol, PICTURE_PX / 2, PICTURE_PX / 2);
+      picture.drawnFrom = "device font";
+      texture.update();
+    };
+
+    const file = fruitPictureFile(fruit.name);
+    if (!file) {
+      useDeviceFont("it has no image file");
+      return picture;
     }
-    return texture;
+    const url = new URL(`../assets/fruit/${file}`, import.meta.url).href;
+    fetch(url)
+      .then((response) => (response.ok ? response.text() : Promise.reject(new Error(`${response.status} for ${url}`))))
+      .then((svg) => {
+        // The drawings state no size of their own, and some browsers will not draw such an image
+        // into a canvas, so the size is given here.
+        const sized = svg.replace(/<svg\b/, `<svg width="${PICTURE_PX}" height="${PICTURE_PX}"`);
+        const blob = URL.createObjectURL(new Blob([sized], { type: "image/svg+xml" }));
+        const image = new Image();
+        image.onload = () => {
+          pen.drawImage(image, 0, 0, PICTURE_PX, PICTURE_PX);
+          URL.revokeObjectURL(blob);
+          picture.drawnFrom = "image";
+          texture.update();
+        };
+        image.onerror = () => {
+          URL.revokeObjectURL(blob);
+          useDeviceFont(`${url} is not a drawing the browser can show`);
+        };
+        image.src = blob;
+      })
+      .catch((error) => useDeviceFont(String(error)));
+    return picture;
   }
 
   /**
@@ -195,7 +249,7 @@ export default class FruitNinjaRenderer {
     const pos = positionAt(entry.fruit, now, this.world);
     const vel = velocityAt(entry.fruit, now, this.world);
     const color = JUICE[entry.fruit.name] ?? DEFAULT_JUICE;
-    const texture = this.textureFor(entry.fruit.symbol);
+    const texture = this.pictureFor(entry.fruit).texture;
     const size = 2 * entry.fruit.radius * GLYPH_BOX;
     splitHalves({ ...pos, ...vel }, angle).forEach((body, i) => {
       const half = new PIXI.Container();
@@ -361,7 +415,7 @@ export default class FruitNinjaRenderer {
 
   /**
    * For the browser test only: each fruit in view, in page pixels, with its vertical speed, so a
-   * test can aim a real swipe. Also how many halves are flying.
+   * test can aim a real swipe, and what its picture is drawn from. Also how many halves are flying.
    */
   debugView() {
     if (!this.app || !this.field) return { fruits: [], halves: 0 };
@@ -378,6 +432,7 @@ export default class FruitNinjaRenderer {
           y: rect.top + p.y * scale,
           r: fruit.radius * scale,
           vy: velocityAt(fruit, now, this.world).vy,
+          drawnFrom: this.pictures.get(fruit.name)?.drawnFrom,
           inField: p.x > fruit.radius && p.x < this.world.width - fruit.radius && p.y > fruit.radius && p.y < this.world.height - fruit.radius,
         };
       });

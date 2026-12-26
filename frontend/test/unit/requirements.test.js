@@ -7,6 +7,7 @@
  *             Jest reports an error on the day it starts passing, so the marker gets removed.
  * `node requirements/report.mjs` prints every requirement with its state.
  */
+import { fruitPictureFile } from "../../src/lib/fruit-pictures.js";
 import { cutAngle, splitHalves } from "../../src/lib/juice.js";
 
 /** @param {string} name @param {() => void} fn */
@@ -57,5 +58,15 @@ describe("Requirements: how a sliced fruit splits", () => {
     expect(Math.sign(a.vx)).toBe(-Math.sign(b.vx));
     expect(Math.abs(a.vx)).toBeGreaterThan(0);
     expect(Math.abs(a.vy)).toBeLessThan(1e-9);
+  });
+});
+
+describe("Requirements: fruit are drawn from image files", () => {
+  met("issue 33: a fruit type's image file is its name in lower case, spaces as hyphens, ending .svg", () => {
+    expect(["Apple", "Green Apple", "Kiwi"].map(fruitPictureFile)).toEqual(["apple.svg", "green-apple.svg", "kiwi.svg"]);
+  });
+
+  met("issue 33: a name that could reach outside the image folder has no image file", () => {
+    expect(["../secret", "a/b", "", "Apple.svg"].map(fruitPictureFile)).toEqual([null, null, null, null]);
   });
 });
