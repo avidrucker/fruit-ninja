@@ -37,7 +37,13 @@ document.addEventListener("DOMContentLoaded", () => {
   showSound();
   // The browser test sets this before the page loads, to aim real swipes at real fruit.
   if (/** @type {{ FRUIT_NINJA_TEST?: boolean }} */ (/** @type {unknown} */ (window)).FRUIT_NINJA_TEST)
-    Object.assign(window, { __fruitNinja: { view: () => renderer.debugView() } });
+    Object.assign(window, {
+      __fruitNinja: {
+        view: () => renderer.debugView(),
+        /** What a fruit type's picture is drawn from: "loading", "image" or "device font". @param {string} name */
+        drawnFrom: (name) => renderer.pictureFor({ name, symbol: "?" }).drawnFrom,
+      },
+    });
   const roomCode = saved.roomCode;
   $("roomCode").textContent = roomCode;
 

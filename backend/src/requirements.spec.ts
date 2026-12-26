@@ -8,6 +8,8 @@
  *   it.todo(...)      the requirement is not defined well enough to test; the name says what is missing.
  * `node requirements/report.mjs` prints every requirement with its state.
  */
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { FRUIT_TYPES, launchFruit, Rng } from './game/fruit-physics';
 
 const met = (name: string, fn: () => void) => it(`REQ ${name}`, fn);
@@ -66,5 +68,17 @@ describe('Requirements: fruit', () => {
 
   met('issue 18: every fruit type has an emoji to draw it with', () => {
     for (const t of FRUIT_TYPES) expect(t.symbol.length).toBeGreaterThan(0);
+  });
+
+  // Avi chose the Noto drawings and asked for them to ship with the game as image files, so that every
+  // device shows the same fruit instead of its own emoji font's. The browser finds a type's file by its
+  // name: lower case, spaces to hyphens, ".svg" (frontend/src/lib/fruit-pictures.js).
+  met('issue 33: every fruit type has an image file shipped with the game', () => {
+    const folder = join(__dirname, '../../frontend/assets/fruit');
+    const missing = FRUIT_TYPES.map((t) => `${t.name.toLowerCase().replace(/ /g, '-')}.svg`).filter((file) => {
+      const path = join(folder, file);
+      return !existsSync(path) || !readFileSync(path, 'utf8').includes('<svg');
+    });
+    expect(missing).toEqual([]);
   });
 });

@@ -209,3 +209,17 @@ Things noticed in this repository that could be a bug, a problem or a point of c
 - **How it is known:** Measured, 2026-12-26, commit `0010e64` plus the `fruit-sizes` script: `cd frontend && pnpm run fruit-sizes`, in Google Chrome on Linux (Noto Color Emoji). Other devices draw other emoji shapes, so their numbers will differ.
 - **Why it matters:** a swipe through the visible top or bottom of a fruit can miss; and "the size of a fruit" has two answers, the hit circle and the picture. Avi is about to choose a size for every fruit (issue 15), and needs to say which of the two he is choosing.
 - **What would settle it:** Avi deciding whether a size means the hit circle or the drawn picture, and whether the two should match.
+
+### C-037: Follows C-036. Fruit are now drawn from image files, unstretched, so every drawn size changed
+- **What:** with issue 33's change, each fruit is drawn from its Noto image file in its true proportions. Before, the device's emoji was stretched to a square. Measured on the same 1280 × 720 playfield, every fruit is now 5% to 6% wider and 4% to 8% shorter than before: the apple was 124 × 148 px and is 131 × 140 px; the watermelon was 165 × 159 px and is 174 × 146 px. The hit circles are unchanged.
+- **How it is known:** Measured, 2026-12-26, `cd frontend && pnpm run fruit-sizes` before the change (commit `6fd3deb`) and after it, Google Chrome on Linux.
+- **Why it matters:** Avi reviewed ten proposed hit shapes on pictures of the old, stretched drawings. Shapes fitted to a drawing follow the new drawings by themselves; the changes Avi gave in pixels (banana, grapes, strawberry, cherry) were judged against the old ones and need a second look.
+- **What would settle it:** Avi looking at the regenerated proposal picture.
+- **Related:** issue 32, "Hit shapes that fit the drawn fruit: ovals, and circles centred on the fruit's body".
+
+### C-038: The image drawing is tested in one browser only
+- **What:** the browser test that proves every fruit type is drawn from its image file runs in Google Chrome. Firefox and Safari (every iPhone browser) are not tested. The drawings state no size of their own, and the code gives them one because some browsers are reported not to draw such an image into a canvas; that the code's remedy works there is not shown.
+- **How it is known:** stated by Claude, who wrote it, 2026-12-26. The claim about other browsers is from memory, not from a test.
+- **Why it matters:** if a browser cannot draw the image, the game falls back to that device's emoji font and logs an error, which brings back the differing drawings issue 33 removes, on exactly the devices where they differ most.
+- **What would settle it:** opening the game on an iPhone and in Firefox, and reading the browser's console for the fallback message.
+

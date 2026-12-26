@@ -3,6 +3,7 @@
 import { jest } from "@jest/globals";
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -16,6 +17,10 @@ const frontend = join(here, "../..");
 const backendMain = join(frontend, "../backend/dist/main.js");
 // Long enough that the in-game checks below finish well before the round ends, even on a slow run.
 const GAME_MS = 15_000;
+/** Every fruit type the built backend can launch. */
+const FRUIT_TYPE_NAMES = existsSync(backendMain)
+  ? createRequire(import.meta.url)(join(frontend, "../backend/dist/game/fruit-physics.js")).FRUIT_TYPES.map((t) => t.name)
+  : [];
 
 /** The two CDN scripts, served from the matching npm packages so the test needs no internet. */
 const CDN = {
@@ -219,6 +224,15 @@ test("two players: create, join, refresh, step away and rejoin, play twice, leav
     // until one is cut: pointer to field units, hit test, the server's check, the score.
     await eventually(`${round}: bob cuts a fruit with a real swipe`, () => sliceOne(bob.page), true, GAME_MS / 2);
     await eventually(`${round}: bob's score shows the cut`, async () => Number(await bob.page.locator("#score").textContent()) > 0, true);
+    // Every fruit type the server can launch is drawn from its image file shipped with the game, never
+    // from this device's emoji font. Asked type by type, so the check does not depend on which fruit
+    // happened to be launched.
+    expect(FRUIT_TYPE_NAMES.length).toBeGreaterThan(0);
+    await eventually(
+      `${round}: every fruit type is drawn from a shipped image file`,
+      () => bob.page.evaluate((names) => names.map((name) => `${name}: ${globalThis.__fruitNinja.drawnFrom(name)}`).filter((line) => !line.endsWith(": image")), FRUIT_TYPE_NAMES),
+      [],
+    );
     // Alice sees the cut too: halves fly on her page.
     await eventually(`${round}: alice sees the fruit split`, () => alice.page.evaluate(() => globalThis.__fruitNinja.view().halves > 0), true, 3000);
     expect(await alice.page.locator("#score").textContent()).toBe("0");
