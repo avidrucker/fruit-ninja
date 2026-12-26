@@ -231,6 +231,14 @@ where each file came from, and holds the notice and the license text. Only if a 
 file cannot be loaded, does the game fall back to the device's own emoji font, and it says so in the browser's
 console.
 
+## Measuring swipe misses in the browser test
+
+`cd frontend && pnpm run swipe-misses` (after `cd backend && pnpm run build`) plays the two-player browser test
+many times and writes down what happened to every swipe: the frames drawn per second, how long the swipe took to
+make, whether the page showed a cut, and whether the score rose. It prints a summary and writes
+`frontend/tools/out/swipe-misses.json`. The options are listed at the top of `frontend/tools/swipe-misses.mjs`.
+`--aim-off` checks the script itself: every swipe is made outside the playfield and must be reported as a miss.
+
 ## Requirements and their tests
 
 Each decision about how the game should behave has one test named `REQ issue N: ...`, where N is the GitHub

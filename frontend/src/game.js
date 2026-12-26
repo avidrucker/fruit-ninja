@@ -39,7 +39,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if (/** @type {{ FRUIT_NINJA_TEST?: boolean }} */ (/** @type {unknown} */ (window)).FRUIT_NINJA_TEST)
     Object.assign(window, {
       __fruitNinja: {
-        view: () => renderer.debugView(),
+        view: (/** @type {number | undefined} */ aheadMs) => renderer.debugView(aheadMs),
         /** What a fruit type's picture is drawn from: "loading", "image" or "device font". @param {string} name */
         drawnFrom: (name) => renderer.pictureFor({ name, symbol: "?" }).drawnFrom,
       },

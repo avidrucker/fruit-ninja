@@ -52,6 +52,8 @@ export default class FruitNinjaRenderer {
     this.fruits = new Map();
     /** Fruit this page has cut and not yet heard back about, so they are not cut twice. */
     this.cutHere = new Set();
+    /** How many fruit this page has shown being cut, for the browser test. */
+    this.cutsShown = 0;
     /** One picture per fruit type, by type name. @type {Map<string, { texture: import('pixi.js').Texture, drawnFrom: "loading" | "image" | "device font" }>} */
     this.pictures = new Map();
     /** @type {{ body: Body, sprite: import('pixi.js').Container, age: number }[]} */
@@ -174,6 +176,15 @@ export default class FruitNinjaRenderer {
   }
 
   /**
+   * How many pixels wide each fruit's picture is. The browser test may ask for another size, to
+   * measure whether the size changes how the game runs; nothing else can.
+   */
+  pictureSize() {
+    const test = /** @type {{ FRUIT_NINJA_TEST?: boolean, FRUIT_NINJA_PICTURE_PX?: number }} */ (/** @type {unknown} */ (window));
+    return test.FRUIT_NINJA_TEST && test.FRUIT_NINJA_PICTURE_PX ? test.FRUIT_NINJA_PICTURE_PX : PICTURE_PX;
+  }
+
+  /**
    * The picture for a fruit's type: the image file shipped in assets/fruit, so every device shows
    * the same drawing. It is drawn once into a canvas and reused. The canvas is blank until the file
    * has loaded; sprites made before then show the picture as soon as it arrives. Only if there is
@@ -185,8 +196,9 @@ export default class FruitNinjaRenderer {
     const known = this.pictures.get(fruit.name);
     if (known) return known;
     const canvas = document.createElement("canvas");
-    canvas.width = PICTURE_PX;
-    canvas.height = PICTURE_PX;
+    const size = this.pictureSize();
+    canvas.width = size;
+    canvas.height = size;
     const pen = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
     const texture = PIXI.Texture.from(canvas);
     /** @type {{ texture: import('pixi.js').Texture, drawnFrom: "loading" | "image" | "device font" }} */
@@ -196,10 +208,10 @@ export default class FruitNinjaRenderer {
     /** @param {string} why */
     const useDeviceFont = (why) => {
       console.error(`Fruit "${fruit.name}" is drawn with this device's emoji font: ${why}`);
-      pen.font = `${PICTURE_PX * 0.8}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+      pen.font = `${size * 0.8}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
       pen.textAlign = "center";
       pen.textBaseline = "middle";
-      pen.fillText(fruit.symbol, PICTURE_PX / 2, PICTURE_PX / 2);
+      pen.fillText(fruit.symbol, size / 2, size / 2);
       picture.drawnFrom = "device font";
       texture.update();
     };
@@ -215,11 +227,11 @@ export default class FruitNinjaRenderer {
       .then((svg) => {
         // The drawings state no size of their own, and some browsers will not draw such an image
         // into a canvas, so the size is given here.
-        const sized = svg.replace(/<svg\b/, `<svg width="${PICTURE_PX}" height="${PICTURE_PX}"`);
+        const sized = svg.replace(/<svg\b/, `<svg width="${size}" height="${size}"`);
         const blob = URL.createObjectURL(new Blob([sized], { type: "image/svg+xml" }));
         const image = new Image();
         image.onload = () => {
-          pen.drawImage(image, 0, 0, PICTURE_PX, PICTURE_PX);
+          pen.drawImage(image, 0, 0, size, size);
           URL.revokeObjectURL(blob);
           picture.drawnFrom = "image";
           texture.update();
@@ -244,6 +256,7 @@ export default class FruitNinjaRenderer {
     const entry = this.fruits.get(id);
     if (!entry || !this.app || !this.halfLayer) return;
     this.fruits.delete(id);
+    this.cutsShown += 1;
     entry.sprite.destroy();
     const now = this.clock.now(Date.now());
     const pos = positionAt(entry.fruit, now, this.world);
@@ -415,13 +428,16 @@ export default class FruitNinjaRenderer {
 
   /**
    * For the browser test only: each fruit in view, in page pixels, with its vertical speed, so a
-   * test can aim a real swipe, and what its picture is drawn from. Also how many halves are flying.
+   * test can aim a real swipe, and what its picture is drawn from. Also how many halves are flying,
+   * the frames drawn per second, and the picture size in use. With `aheadMs`, fruit are placed where
+   * they will be that many milliseconds from now, so a slow test can aim ahead of them.
+   * @param {number} [aheadMs]
    */
-  debugView() {
-    if (!this.app || !this.field) return { fruits: [], halves: 0 };
+  debugView(aheadMs = 0) {
+    if (!this.app || !this.field) return { fruits: [], halves: 0, cuts: this.cutsShown };
     const rect = /** @type {HTMLCanvasElement} */ (this.app.view).getBoundingClientRect();
     const scale = this.field.scale.x;
-    const now = this.clock.now(Date.now());
+    const now = this.clock.now(Date.now()) + aheadMs;
     const fruits = [...this.fruits.values()]
       .filter(({ sprite }) => sprite.visible)
       .map(({ fruit }) => {
@@ -436,7 +452,7 @@ export default class FruitNinjaRenderer {
           inField: p.x > fruit.radius && p.x < this.world.width - fruit.radius && p.y > fruit.radius && p.y < this.world.height - fruit.radius,
         };
       });
-    return { fruits, halves: this.halves.length, left: rect.left, width: rect.width };
+    return { fruits, halves: this.halves.length, cuts: this.cutsShown, left: rect.left, width: rect.width, fps: Math.round(this.app.ticker.FPS), pictureSize: this.pictureSize() };
   }
 
   /** Fits the field into the container at 16:9, centred. */

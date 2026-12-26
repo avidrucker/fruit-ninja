@@ -239,6 +239,24 @@ Things noticed in this repository that could be a bug, a problem or a point of c
 - **Why it matters:** on a large or high-density screen, a 128 px picture drawn at 150 px or more looks slightly soft; 256 px would be sharper. And the browser test still fails about one run in four for a reason nobody has found.
 - **What would settle it:** finding why the swipe misses on that runner; then choosing the picture size on how it looks, not on what the test tolerates.
 
+### C-041: Follows C-040. Why the browser test's swipe misses: two causes found in the test itself, on a slow-drawing machine
+- **What was measured:** in Claude's workspace, which has no graphics card, the game page draws 10 to 15 frames a second during the test, and one swipe (a move, a press, four steps across, a release) takes about 1 second to make (median 982 ms over 16 swipes). The test aimed at where the fruit was before the swipe began. With gravity at 130 field units per second squared, a fruit can fall most of the 90-unit field in that second.
+- **Cause 1, Bob's swipe:** aimed that way, 8 of 16 swipes cut and 8 were not shown as cuts by the page. Aimed at where the fruit will be and made in one step, 10 of 11 cut.
+- **Cause 2, Alice's check:** the step "alice sees the fruit split" looked for halves on Alice's page. Halves fall out of view within about a second. When more time passed between Bob's cut and that step, it failed with the game working: 3 of 5 plays. Issue 33's change added a step before it, which is one way PR 34 made the test fail more often. The step now compares a count of cuts Alice's page has shown: 0 of 15 plays failed there.
+- **How it is known:** Measured, 2026-12-26, `cd frontend && pnpm run swipe-misses`, branch `issue-35-swipe-misses`. The script's own check (`--aim-off`, 2 plays): all 6 swipes reported as "the page did not show a cut".
+- **Not known:** whether GitHub's runner behaves like this workspace; whether Avi's Linux machine, which has a graphics card, shows any misses at all; and whether a real player on a slow device has the same trouble as the test's mouse (the test's mouse calls each wait on the page; a finger does not).
+- **What C-040 got wrong:** it guessed that larger pictures make frames late. Picture size was not shown to matter here; 128 px and 256 px gave the same frame rates in this workspace.
+- **What would settle the rest:** the same script's results from GitHub's runner and from Avi's machine.
+- **Related:** issue 35, "Swipe misses: the browser test's swipe sometimes does not cut a fruit; measure it on Avi's Linux machine".
+
+### C-042: Follows C-041. GitHub's runner measured: the same cause shows there; the better swipe helps, and the test still fails about 2 runs in 9
+- **What was measured on GitHub's runner** (job "swipe misses (measuring)", run 52006707738; 4 CPU cores, no graphics card, Google Chrome 159): the page drew about 10 frames a second. Swiping as the test first did, one swipe took 1.1 to 2.0 seconds to make, and 4 of 12 swipes cut. Aimed ahead and made in one step, a swipe took 0.6 to 1.0 seconds, and 8 of 11 cut.
+- **What is still wrong:** with the better swipe, the test as a whole failed 2 of 9 plays on GitHub (the `browser` job: passed, passed, failed, passed on commit `4a004c8`, failed on the next commit; the measuring job: 4 of 4 passed). Every failure was at "bob cuts a fruit with a real swipe". On that runner the first swipe of a round starts 5 to 6 seconds into the test, and only 1 to 3 swipes fit before the step gives up, so one or two misses fail the round.
+- **How it is known:** Observed, 2026-12-26, from those jobs' logs.
+- **Not known:** whether the game would draw faster there in Playwright's headless shell, which the test was written for, than in the runner's full Chrome; and Avi's machine's numbers.
+- **What would settle it:** trying the headless shell on the runner; or giving the step more swipes (a longer round in the test).
+- **Related:** issue 35, "Swipe misses: the browser test's swipe sometimes does not cut a fruit; measure it on Avi's Linux machine".
+
 ### C-043: Follows C-038. Avi decided the game supports Chrome only; what that means for iPhones is not decided
 - **Decision:** the game supports Google Chrome only. Firefox and Safari are not tested and not used (Avi, voice, 2026-12-26). It is stated in `README.md`, "Supported browser: Google Chrome only". This answers C-038's worry about untested browsers: they are out of scope.
 - **What is still a concern:** on an iPhone or iPad, the app named Chrome draws pages with Safari's engine, not with the engine Chrome uses on a computer or on Android. This is from Claude's memory, not checked today. If it is so, "Chrome only" leaves iPhones untested either way, and earlier in this project Avi asked for the same fruit drawings on iPhone too.
