@@ -1,8 +1,35 @@
 {
   "about": "Hit shapes to look at, drawn in green by: node tools/fruit-sizes.mjs --proposal tools/hitbox-proposal.json. Nothing in the game reads this file.",
   "fruit": {
-    "Pineapple": { "shape": "oval-around-drawing" },
-    "Apple": { "shape": "circle-on-body" },
-    "Orange": { "shape": "circle-on-body" }
+    "Watermelon": {
+      "shape": "oval-around-drawing"
+    },
+    "Pineapple": {
+      "shape": "oval-around-drawing"
+    },
+    "Banana": {
+      "shape": "oval-around-drawing"
+    },
+    "Apple": {
+      "shape": "circle-on-body"
+    },
+    "Orange": {
+      "shape": "circle-on-body"
+    },
+    "Peach": {
+      "shape": "oval-around-drawing"
+    },
+    "Grapes": {
+      "shape": "oval-around-drawing"
+    },
+    "Kiwi": {
+      "shape": "oval-around-drawing"
+    },
+    "Strawberry": {
+      "shape": "oval-around-drawing"
+    },
+    "Cherry": {
+      "shape": "oval-around-drawing"
+    }
   }
 }
