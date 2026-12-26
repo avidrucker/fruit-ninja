@@ -5,10 +5,11 @@
 //   cd ../frontend && pnpm install && pnpm run swipe-misses
 //
 // Options:
-//   --runs N          how many times to play the test at each picture size (default 10)
+//   --runs N          how many times to play the test at each picture size and swipe style (default 5)
 //   --sizes 128,256   the fruit picture sizes to try, in pixels (default 128,256)
-//   --styles a,b      how the test swipes (default as-is). as-is: aimed at where the fruit is, 4 steps across.
-//                     lead: aimed at where the fruit will be. quick: 1 step across. lead-quick: both.
+//   --styles a,b      how the test swipes (default as-is,lead-quick). as-is: aimed at where the fruit is,
+//                     4 steps across, as the test first did. lead: aimed at where the fruit will be.
+//                     quick: 1 step across. lead-quick: both, which is what the test now does.
 //   --aim-off         make every swipe outside the playfield, so none can cut. This checks the script itself:
 //                     every swipe must then be reported as "the page did not show a cut".
 //
@@ -25,9 +26,9 @@ const option = (name, fallback) => {
   const i = process.argv.indexOf(name);
   return i > 0 ? process.argv[i + 1] : fallback;
 };
-const runs = Number(option("--runs", "10"));
+const runs = Number(option("--runs", "5"));
 const sizes = option("--sizes", "128,256").split(",").map(Number);
-const styles = option("--styles", "as-is").split(",");
+const styles = option("--styles", "as-is,lead-quick").split(",");
 const aimOff = process.argv.includes("--aim-off");
 
 /** A Chrome to run the test in: the one named in HEADLESS_SHELL, one Playwright installed, or one on the PATH. */

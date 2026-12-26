@@ -151,10 +151,13 @@ const SWIPE_AIM_OFF = process.env.SWIPE_AIM_OFF === "1";
 /** Another size for the fruit pictures, in pixels. */
 const PICTURE_PX = Number(process.env.FRUIT_PICTURE_PX) || 0;
 /**
- * How the swipe is made. "as-is": aimed at where the fruit is, moved across in 4 steps. "lead": aimed at
- * where the fruit will be when the pointer crosses it. "quick": moved across in 1 step. "lead-quick": both.
+ * How the swipe is made. "lead-quick", the default: aimed at where the fruit will be when the pointer
+ * crosses it, and moved across in 1 step. On a machine that draws 10 to 15 frames a second, one swipe
+ * takes about a second to make and a fruit falls most of the field in that time; measured there, this
+ * style cut 10 of 11 swipes. The others are kept to measure against: "as-is", aimed at where the fruit
+ * is and moved across in 4 steps, as the test first did (8 of 16); "lead" (18 of 24); "quick" (10 of 21).
  */
-const SWIPE_STYLE = process.env.SWIPE_STYLE || "as-is";
+const SWIPE_STYLE = process.env.SWIPE_STYLE || "lead-quick";
 /** @type {object[]} */
 const swipes = [];
 const testStarted = Date.now();
@@ -290,6 +293,7 @@ test("two players: create, join, refresh, step away and rejoin, play twice, leav
     await bob.page.setViewportSize({ width: 900, height: 700 });
     // Bob aims real swipes at real fruit, near the top of their arc where they move slowly,
     // until one is cut: pointer to field units, hit test, the server's check, the score.
+    const aliceCutsBefore = await alice.page.evaluate(() => globalThis.__fruitNinja.view().cuts);
     await eventually(`${round}: bob cuts a fruit with a real swipe`, () => sliceOne(bob.page), true, GAME_MS / 2);
     await eventually(`${round}: bob's score shows the cut`, async () => Number(await bob.page.locator("#score").textContent()) > 0, true);
     // Every fruit type the server can launch is drawn from its image file shipped with the game, never
@@ -301,8 +305,9 @@ test("two players: create, join, refresh, step away and rejoin, play twice, leav
       () => bob.page.evaluate((names) => names.map((name) => `${name}: ${globalThis.__fruitNinja.drawnFrom(name)}`).filter((line) => !line.endsWith(": image")), FRUIT_TYPE_NAMES),
       [],
     );
-    // Alice sees the cut too: halves fly on her page.
-    await eventually(`${round}: alice sees the fruit split`, () => alice.page.evaluate(() => globalThis.__fruitNinja.view().halves > 0), true, 3000);
+    // Alice sees the cut too. Her page counts the cuts it has shown; the halves themselves fall out of
+    // view within about a second, which a slow machine can take to get here.
+    await eventually(`${round}: alice sees the fruit split`, () => alice.page.evaluate((before) => globalThis.__fruitNinja.view().cuts > before, aliceCutsBefore), true, 3000);
     expect(await alice.page.locator("#score").textContent()).toBe("0");
     // Guard: if this fails, the checks above ran after the round ended and proved nothing.
     expect(Date.now() - started).toBeLessThan(GAME_MS);
