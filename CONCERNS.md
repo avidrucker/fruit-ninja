@@ -248,3 +248,11 @@ Things noticed in this repository that could be a bug, a problem or a point of c
 - **What C-040 got wrong:** it guessed that larger pictures make frames late. Picture size was not shown to matter here; 128 px and 256 px gave the same frame rates in this workspace.
 - **What would settle the rest:** the same script's results from GitHub's runner and from Avi's machine.
 - **Related:** issue 35, "Swipe misses: the browser test's swipe sometimes does not cut a fruit; measure it on Avi's Linux machine".
+
+### C-042: Follows C-041. GitHub's runner measured: the same cause shows there; the better swipe helps, and the test still fails about 2 runs in 9
+- **What was measured on GitHub's runner** (job "swipe misses (measuring)", run 52006707738; 4 CPU cores, no graphics card, Google Chrome 159): the page drew about 10 frames a second. Swiping as the test first did, one swipe took 1.1 to 2.0 seconds to make, and 4 of 12 swipes cut. Aimed ahead and made in one step, a swipe took 0.6 to 1.0 seconds, and 8 of 11 cut.
+- **What is still wrong:** with the better swipe, the test as a whole failed 2 of 9 plays on GitHub (the `browser` job: passed, passed, failed, passed on commit `4a004c8`, failed on the next commit; the measuring job: 4 of 4 passed). Every failure was at "bob cuts a fruit with a real swipe". On that runner the first swipe of a round starts 5 to 6 seconds into the test, and only 1 to 3 swipes fit before the step gives up, so one or two misses fail the round.
+- **How it is known:** Observed, 2026-12-26, from those jobs' logs.
+- **Not known:** whether the game would draw faster there in Playwright's headless shell, which the test was written for, than in the runner's full Chrome; and Avi's machine's numbers.
+- **What would settle it:** trying the headless shell on the runner; or giving the step more swipes (a longer round in the test).
+- **Related:** issue 35, "Swipe misses: the browser test's swipe sometimes does not cut a fruit; measure it on Avi's Linux machine".
