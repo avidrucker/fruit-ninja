@@ -223,3 +223,10 @@ Things noticed in this repository that could be a bug, a problem or a point of c
 - **Why it matters:** if a browser cannot draw the image, the game falls back to that device's emoji font and logs an error, which brings back the differing drawings issue 33 removes, on exactly the devices where they differ most.
 - **What would settle it:** opening the game on an iPhone and in Firefox, and reading the browser's console for the fallback message.
 
+
+### C-039: Follows C-033. The browser test's swipe step has now failed 5 of 8 runs on GitHub
+- **What:** the `browser` job fails at the same step as C-032, "bob cuts a fruit with a real swipe" (expected true, received false). Counted on GitHub's runner so far: before issue 33's change, 2 failures in 4 runs (runs 51960187773 and 51960664926 failed; 51960423548 and 51961975914 passed). On issue 33's branch at commit `42fa0b1`, 3 failures in 4 runs (51978725971 failed twice; 51978690550 failed, then passed when run again). C-033's "failed once and passed once" is out of date.
+- **How it is known:** Observed, 2026-12-26. In Claude's workspace the same test passed 5 of 5 runs on that commit.
+- **Not known:** whether issue 33's change makes the step fail more often. It fails at a step that comes before the new image check and failed there before the change, but 3 of 4 against 2 of 4 is too few runs to tell either way.
+- **Why it matters:** the pull request for issue 33 shows a red check that says nothing certain about the change.
+- **What would settle it:** running the job many times on both commits and comparing; or finding why the swipe misses on that runner (the guess in C-032 is still unchecked).
