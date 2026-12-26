@@ -10,6 +10,7 @@
     "test:e2e": "NODE_OPTIONS=--experimental-vm-modules jest --selectProjects e2e --runInBand",
     "typecheck": "tsc -p tsconfig.json",
     "fruit-sizes": "node tools/fruit-sizes.mjs",
+    "swipe-misses": "node tools/swipe-misses.mjs",
     "lint": "eslint .",
     "mutate": "stryker run"
   },

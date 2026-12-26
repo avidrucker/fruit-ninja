@@ -3,6 +3,7 @@
 import { jest } from "@jest/globals";
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { homedir } from "node:os";
@@ -77,6 +78,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  if (SWIPE_LOG) writeFileSync(SWIPE_LOG, JSON.stringify({ aimedOff: SWIPE_AIM_OFF, swipes }, null, 2));
   await browser?.close();
   backend?.child.kill();
   site?.child.kill();
@@ -85,10 +87,14 @@ afterAll(async () => {
 /** A player in their own browser context (own sessionStorage), with errors collected. */
 async function player() {
   const context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
-  await context.addInitScript((url) => {
-    globalThis.FRUIT_NINJA_BACKEND = url;
-    globalThis.FRUIT_NINJA_TEST = true;
-  }, backendUrl);
+  await context.addInitScript(
+    ({ url, px }) => {
+      globalThis.FRUIT_NINJA_BACKEND = url;
+      globalThis.FRUIT_NINJA_TEST = true;
+      if (px) globalThis.FRUIT_NINJA_PICTURE_PX = px;
+    },
+    { url: backendUrl, px: PICTURE_PX },
+  );
   await context.route("**/*", (route) => {
     const url = new URL(route.request().url());
     const cdn = Object.entries(CDN).find(([name]) => url.hostname === "cdnjs.cloudflare.com" && url.pathname.endsWith(name));
@@ -137,26 +143,88 @@ async function eventually(what, read, expected, timeout = 5000) {
   }
 }
 
-/** One aimed swipe at the slowest fruit in view; true once the swiping page shows it cut. */
+// Measuring swipes (tools/swipe-misses.mjs sets these; an ordinary run sets none of them).
+/** Where to write what happened to every swipe, as JSON. */
+const SWIPE_LOG = process.env.SWIPE_LOG;
+/** Make every swipe outside the playfield, so none can cut: the measuring script's own check. */
+const SWIPE_AIM_OFF = process.env.SWIPE_AIM_OFF === "1";
+/** Another size for the fruit pictures, in pixels. */
+const PICTURE_PX = Number(process.env.FRUIT_PICTURE_PX) || 0;
+/**
+ * How the swipe is made. "as-is": aimed at where the fruit is, moved across in 4 steps. "lead": aimed at
+ * where the fruit will be when the pointer crosses it. "quick": moved across in 1 step. "lead-quick": both.
+ */
+const SWIPE_STYLE = process.env.SWIPE_STYLE || "as-is";
+/** @type {object[]} */
+const swipes = [];
+const testStarted = Date.now();
+/** The last swipe that was not scored in time, and the score then. @type {{ swipe: { outcome: string }, score: number } | null} */
+let unscored = null;
+
+/**
+ * One aimed swipe at the slowest fruit in view; true once the swiping page shows it cut. Every
+ * call is written down in `swipes`.
+ */
 async function sliceOne(page) {
   const scoreBefore = await page.locator("#score").textContent();
+  // A score that rose since a swipe that was written down as unscored was that swipe's, arriving late.
+  if (unscored && Number(scoreBefore) > unscored.score) unscored.swipe.outcome = "scored, but later than the 1 second the test waits";
+  unscored = null;
   const before = await page.evaluate(() => globalThis.__fruitNinja.view());
   const target = before.fruits.filter((f) => f.inField).sort((a, b) => Math.abs(a.vy) - Math.abs(b.vy))[0];
+  const note = { atMs: Date.now() - testStarted, fps: before.fps, pictureSize: before.pictureSize, fruitInView: before.fruits.length };
   if (!target || Math.abs(target.vy) > 60) {
+    swipes.push({ ...note, outcome: "no swipe: no slow fruit in view" });
     await page.waitForTimeout(100);
     return false;
   }
+  const steps = SWIPE_STYLE.includes("quick") ? 1 : 4;
+  let aim = target;
+  let ledByMs = 0;
+  const swipeStarted = Date.now();
   await page.mouse.move(target.x - target.r * 2.5, target.y);
+  if (SWIPE_STYLE.includes("lead")) {
+    // That one mouse move shows how long this machine takes over each one. Still to come before the
+    // pointer is over the fruit: this look, a move to the start, the press, and half the steps across.
+    const mouseCallMs = Date.now() - swipeStarted;
+    const lookStarted = Date.now();
+    await page.evaluate(() => globalThis.__fruitNinja.view());
+    const lookMs = Date.now() - lookStarted;
+    ledByMs = Math.round(lookMs + mouseCallMs * (2 + Math.ceil(steps / 2)));
+    const ahead = await page.evaluate((ms) => globalThis.__fruitNinja.view(ms), ledByMs);
+    aim = ahead.fruits.find((f) => f.id === target.id && f.inField);
+    if (!aim) {
+      swipes.push({ ...note, ledByMs, outcome: "no swipe: the fruit will have left the field by the time the pointer arrives" });
+      return false;
+    }
+  }
+  // Aimed off: a short swipe in the page's top left corner, outside the playfield, where no fruit can be.
+  const from = SWIPE_AIM_OFF ? { x: 1, y: 1 } : { x: aim.x - aim.r * 2.5, y: aim.y };
+  const to = SWIPE_AIM_OFF ? { x: 6, y: 1 } : { x: aim.x + aim.r * 2.5, y: aim.y };
+  await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  await page.mouse.move(target.x + target.r * 2.5, target.y, { steps: 4 });
+  await page.mouse.move(to.x, to.y, { steps });
   await page.mouse.up();
+  const swipeTookMs = Date.now() - swipeStarted;
   // A cut counts only once the server has scored it: a fruit that merely fell out of view, or a
   // cut the server refused, is not one.
   const score = () => page.locator("#score").textContent().then(Number);
+  const pageShowsCut = async () => {
+    const after = await page.evaluate(() => globalThis.__fruitNinja.view());
+    return after.cuts > before.cuts;
+  };
+  const shownCutAtOnce = await pageShowsCut();
+  const swiped = { ...note, style: SWIPE_STYLE, ledByMs, fruit: target.id, fruitSpeed: Math.round(Math.abs(target.vy)), swipeTookMs, pageShowedCutAtOnce: shownCutAtOnce };
   for (let i = 0; i < 10; i++) {
-    if ((await score()) > Number(scoreBefore)) return true;
+    if ((await score()) > Number(scoreBefore)) {
+      swipes.push({ ...swiped, outcome: "cut and scored", scoredAfterMs: Date.now() - swipeStarted });
+      return true;
+    }
     await page.waitForTimeout(100);
   }
+  const missed = { ...swiped, outcome: shownCutAtOnce ? "the page showed a cut, the score did not rise within 1 second" : "the page did not show a cut" };
+  swipes.push(missed);
+  unscored = { swipe: missed, score: Number(scoreBefore) };
   return false;
 }
 
