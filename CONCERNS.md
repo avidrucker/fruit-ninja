@@ -94,3 +94,8 @@ Things noticed in this repository that could be a bug, a problem or a point of c
 - **What:** gravity, launch speeds and start rows in `LAUNCH` (`backend/src/game/fruit-worker/fruit-worker.service.ts`) were chosen by arithmetic so the arc stays on the playfield. They were not tuned by playing.
 - **How it is known:** stated by Claude, who chose them, in PR 12.
 - **Related:** issue 15, "Slow the fruit a little and make fruit sizes nearly equal, bananas no smaller than the rest".
+
+### C-016: Follows C-009. Avi has answered: late joining is wanted
+- **What:** the open question in `C-009` is answered. Avi (voice, 2026-12-26) wants a player to be able to join a game that has already started.
+- **What is still a concern:** the refusal described in `C-009` is still only read from the code, not run, and it now stands in the way of a wanted feature.
+- **Related:** issue 17, "Let a player join a game that has already started", holds the story, the outline and the tests.
