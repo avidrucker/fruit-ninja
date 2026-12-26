@@ -1,5 +1,5 @@
 /**
- * Requirements that need the real server and real sockets: halves, scores, joining, rooms, modes.
+ * Requirements that need the real server and real sockets: halves, scores, joining, rooms, ways to play.
  *
  * One test per decision Avi has made, named `REQ issue N: ...`.
  *   met(...)          the requirement holds today; an ordinary test.
@@ -246,8 +246,16 @@ describe('Requirements: the game over real sockets', () => {
     });
   });
 
-  describe('modes', () => {
-    undefinedYet('modes: online play is the default mode', 'what "online" must do is not written down: which address the server listens on, which pages it accepts, where it is hosted');
-    undefinedYet('modes: local-only play is the other mode', 'how a player chooses it is not written down');
+  // Two user stories, in Avi's words (voice, 2026-12-26). The game was first built to be played online; playing
+  // it locally was added as a second way to play. Neither is a rule about which is the default.
+  describe('ways to play (user stories)', () => {
+    undefinedYet(
+      'story: as a player, I can open the game and play it online',
+      'no test yet. Today both servers accept connections from the same machine only, and nowhere to host the game is chosen',
+    );
+    undefinedYet(
+      'story: as a player, I can open the game and play it locally in my browser, offline as well',
+      'no test yet. Today the pages load two libraries from the internet, so they would not load offline; and whether "offline" still means running the game server on the same machine is not settled',
+    );
   });
 });

@@ -225,7 +225,7 @@ issue that holds the decision. They live in three files:
 | File | Level |
 |---|---|
 | `backend/src/requirements.spec.ts` | backend unit: fruit sizes and types |
-| `backend/test/requirements.e2e-spec.ts` | the real server with real sockets: halves, scores, joining, rooms, modes |
+| `backend/test/requirements.e2e-spec.ts` | the real server with real sockets: halves, scores, joining, rooms, and the two ways to play (online, and locally offline) |
 | `frontend/test/unit/requirements.test.js` | the browser's own logic: how a sliced fruit splits |
 
 `node requirements/report.mjs` (or `./check.sh --requirements`) runs them and prints one row per requirement:
