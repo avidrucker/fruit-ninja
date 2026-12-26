@@ -126,3 +126,15 @@ Things noticed in this repository that could be a bug, a problem or a point of c
 - **What:** halves are created by the server, so the slicing player sees them only after the slice message reaches the server and the next update comes back.
 - **How it is known:** Read (it follows from the design in issue 20). The delay has not been measured; the 2026-12-26 session ran on one machine with no network delay.
 - **Related:** issue 23, "Research: making slicing look immediate for the slicer and for watching players (prediction, interpolation, lag compensation)".
+
+### C-022: Follows C-007. The backend suite is green on the `issue-25-green-suite-and-ci` branch
+- **What:** the two failing spec files named in `C-007` pass once each is given the services its class needs, and `test/app.e2e-spec.ts` compiles and passes once its `supertest` import is a default import.
+- **How it is known:** Observed, 2026-12-26: `pnpm test` 28 passed, `pnpm test:e2e` 1 passed, `tsc --noEmit` no errors.
+- **What is still a concern:** both fixed unit specs only check that the object "is defined" (and one that a greeting is returned). They would not notice broken behavior.
+- **Related:** issue 25, "Green test suite, tests on every push and pull request, and regression tests for launch and halves".
+
+### C-023: `RoomService` keeps a hidden single copy of itself
+- **What:** the constructor of `RoomService` (`backend/src/game/room/room.service.ts`) stores the first object made in a static field, `RoomService.instance`, and logs to the console each time it is constructed.
+- **How it is known:** Read, commit `c964568`; the console lines appear in every test run that builds it.
+- **Why it matters:** if later objects share the first one's rooms, tests that each build their own `RoomService` can affect one another, which would make real-socket tests (issue 25, step 3) unreliable. Whether they do share has not been checked.
+- **What would settle it:** a test that builds two `RoomService` objects and checks whether a room made in one is visible in the other.
