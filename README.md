@@ -249,7 +249,8 @@ differently.
 
 `node tools/fruit-sizes.mjs --proposal tools/hitbox-proposal.json` draws other hit shapes in green over the same
 picture, to look at before building them: an oval around a fruit's drawing, or today's circle moved onto the
-fruit's body. It writes `fruit-sizes-proposal.png`. Nothing in the game reads the proposal file.
+fruit's body. Each shape can also be moved, resized and turned; the options are listed in the script. It writes
+`fruit-sizes-proposal.png`. Nothing in the game reads the proposal file.
 
 ### How the frontend is laid out
 

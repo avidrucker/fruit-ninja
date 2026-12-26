@@ -230,6 +230,10 @@ const results = posed.map((fruit) => {
 //   { "shape": "circle-on-drawing" }       today's circle, moved so its centre is the drawn emoji's centre
 //   { "shape": "circle-on-body" }          today's circle, moved so its centre is the centre of the emoji's body
 //                                          (the body is the emoji without a stem or leaf; see the measuring step)
+// Any shape may add adjustments, all optional, in picture pixels (8 px per field unit at the default size):
+//   "moveRightPx", "moveDownPx"   move the shape (negative for left or up)
+//   "widthPx", "heightPx"         replace the shape's width or height
+//   "turnDegrees"                 turn the shape clockwise (negative for counterclockwise)
 const proposalFile = process.argv.includes("--proposal") ? process.argv[process.argv.indexOf("--proposal") + 1] : null;
 const proposal = proposalFile ? JSON.parse(readFileSync(proposalFile, "utf8")) : null;
 const proposed = [];
@@ -248,7 +252,21 @@ if (proposal) {
       proposed.push({ name, shape: wish.shape, centre: f.bodyCentre, widthPx: f.hitCirclePx, heightPx: f.hitCirclePx, movedPx: f.bodyCentreOffsetPx });
     } else {
       problems.push(`The proposal for "${name}" has an unknown shape "${wish.shape}"`);
+      continue;
     }
+    const p = proposed[proposed.length - 1];
+    const adjusted = ["moveRightPx", "moveDownPx", "widthPx", "heightPx", "turnDegrees"].filter((key) => typeof wish[key] === "number");
+    p.centre = { x: p.centre.x + (wish.moveRightPx ?? 0), y: p.centre.y + (wish.moveDownPx ?? 0) };
+    p.movedPx = { x: Math.round((p.movedPx.x + (wish.moveRightPx ?? 0)) * 10) / 10, y: Math.round((p.movedPx.y + (wish.moveDownPx ?? 0)) * 10) / 10 };
+    p.widthPx = wish.widthPx ?? p.widthPx;
+    p.heightPx = wish.heightPx ?? p.heightPx;
+    p.turnDegrees = wish.turnDegrees ?? 0;
+    const round = p.widthPx === p.heightPx;
+    p.label =
+      `${round ? `circle ${p.widthPx} px across` : `oval ${p.widthPx} × ${p.heightPx} px`}` +
+      (p.turnDegrees ? `, turned ${Math.abs(p.turnDegrees)}° ${p.turnDegrees > 0 ? "clockwise" : "counterclockwise"}` : "") +
+      `; centre ${p.movedPx.x} px right, ${p.movedPx.y} px down of today's` +
+      (adjusted.length ? "" : wish.shape === "oval-around-drawing" ? " (fitted to the drawing)" : "");
   }
 }
 
@@ -271,12 +289,12 @@ await page.evaluate(
         `<b>${f.name}</b><br>radius ${f.radiusUnits} units = ${f.radiusPx} px<br>hit circle ${f.hitCirclePx} px across (${f.hitCirclePercentOfFieldHeight}% of field height)<br>drawn ${f.drawnWidthPx} × ${f.drawnHeightPx} px (${f.drawnWidthPercentOfFieldHeight}% × ${f.drawnHeightPercentOfFieldHeight}%)` +
           proposed
             .filter((p) => p.name === f.name)
-            .map((p) => `<br><span class="proposedLabel">proposed: ${p.shape === "oval-around-drawing" ? `oval ${p.widthPx} × ${p.heightPx} px around the drawing` : `same circle, moved ${p.movedPx.x} px right, ${p.movedPx.y} px down`}</span>`)
+            .map((p) => `<br><span class="proposedLabel">proposed: ${p.label}</span>`)
             .join(""),
       );
     }
     for (const p of proposed) {
-      add("ring proposed", { left: `${p.centre.x - p.widthPx / 2}px`, top: `${p.centre.y - p.heightPx / 2}px`, width: `${p.widthPx}px`, height: `${p.heightPx}px` });
+      add("ring proposed", { left: `${p.centre.x - p.widthPx / 2}px`, top: `${p.centre.y - p.heightPx / 2}px`, width: `${p.widthPx}px`, height: `${p.heightPx}px`, transform: `rotate(${p.turnDegrees}deg)` });
     }
     add("", { left: "0", top: "0", width: `${fieldW}px`, height: `${fieldH}px` }).id = "edge";
     const legend = add(

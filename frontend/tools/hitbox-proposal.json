@@ -8,7 +8,9 @@
       "shape": "oval-around-drawing"
     },
     "Banana": {
-      "shape": "oval-around-drawing"
+      "shape": "oval-around-drawing",
+      "moveDownPx": 2,
+      "turnDegrees": 22
     },
     "Apple": {
       "shape": "circle-on-body"
@@ -20,16 +22,23 @@
       "shape": "oval-around-drawing"
     },
     "Grapes": {
-      "shape": "oval-around-drawing"
+      "shape": "oval-around-drawing",
+      "moveRightPx": 2,
+      "moveDownPx": 2,
+      "turnDegrees": -12
     },
     "Kiwi": {
       "shape": "oval-around-drawing"
     },
     "Strawberry": {
-      "shape": "oval-around-drawing"
+      "shape": "oval-around-drawing",
+      "moveRightPx": 2
     },
     "Cherry": {
-      "shape": "oval-around-drawing"
+      "shape": "oval-around-drawing",
+      "widthPx": 100,
+      "heightPx": 80,
+      "moveDownPx": 20
     }
   }
 }
