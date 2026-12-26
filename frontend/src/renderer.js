@@ -1,3 +1,5 @@
+import { halfRects, HALF_ANCHORS } from "./halves.js";
+
 export default class FruitNinjaRenderer {
   constructor(socket) {
     this.socket = socket;
@@ -38,6 +40,9 @@ export default class FruitNinjaRenderer {
 
     this.score = 0;
     this.particles = [];
+
+    // The cut-up pictures of sliced fruit, kept so each is made once: one entry per fruit name and size.
+    this.halfTextures = new Map();
   }
 
   init() {
@@ -233,6 +238,9 @@ export default class FruitNinjaRenderer {
     if (!this.fruitData) return;
 
     this.fruitData.forEach((fruit) => {
+      // A half of an already sliced fruit cannot be sliced.
+      if (fruit.half) return;
+
       const fruitPos = {
         x: (fruit.x * this.CELL_SIZE + this.CELL_SIZE / 2),
         y: (fruit.y * this.CELL_SIZE + this.CELL_SIZE / 2),
@@ -247,7 +255,12 @@ export default class FruitNinjaRenderer {
         )
       ) {
         const roomCode = sessionStorage.getItem("roomCode");
-        this.socket.emit("slice", { fruitId: fruit.id, roomCode });
+        // The swipe's movement goes along: the server uses it to split the fruit vertically or horizontally.
+        this.socket.emit("slice", {
+          fruitId: fruit.id,
+          roomCode,
+          swipe: { dx: end.x - start.x, dy: end.y - start.y },
+        });
 
         const particleCount = 20;
         for (let i = 0; i < particleCount; i++) {
@@ -331,6 +344,11 @@ export default class FruitNinjaRenderer {
         }
       }
     }
+
+    // Halves of sliced fruit are not in the matrix; the server sends them in the fruit list.
+    this.fruitData.forEach((fruit) => {
+      if (fruit.half) this.drawHalf(fruit);
+    });
   }
 
   drawGrid() {
@@ -362,10 +380,21 @@ export default class FruitNinjaRenderer {
     const pixelX = (x * this.CELL_SIZE + this.CELL_SIZE / 2);
     const pixelY = (y * this.CELL_SIZE + this.CELL_SIZE / 2);
 
-    const baseFontSize = this.CELL_SIZE * 1.2;
-    const scaledFontSize = baseFontSize * (fruitData?.radius || 1);
+    const text = this.fruitText(symbol, fruitData?.radius);
 
-    const text = new PIXI.Text(symbol, {
+    text.anchor.set(0.5);
+    text.x = pixelX;
+    text.y = pixelY;
+
+    this.textContainer.addChild(text);
+  }
+
+  // A fruit's picture: its emoji as text, sized by the fruit's radius.
+  fruitText(symbol, radius) {
+    const baseFontSize = this.CELL_SIZE * 1.2;
+    const scaledFontSize = baseFontSize * (radius || 1);
+
+    return new PIXI.Text(symbol, {
       fontFamily: "Arial, sans-serif",
       fontSize: Math.max(8, scaledFontSize),
       fill: 0xffffff,
@@ -373,12 +402,50 @@ export default class FruitNinjaRenderer {
       strokeThickness: 1,
       align: "center",
     });
+  }
 
-    text.anchor.set(0.5);
-    text.x = pixelX;
-    text.y = pixelY;
+  // The four pieces of a fruit's picture (left, right, top, bottom), made once per fruit name and size by
+  // drawing the emoji and cutting the drawing into rectangles.
+  halfTexturesFor(fruit) {
+    const key = `${fruit.name}|${fruit.radius}`;
+    let textures = this.halfTextures.get(key);
+    if (!textures) {
+      const symbol =
+        this.fruitSymbols.get(fruit.name) || this.fruitSymbols.get("default");
+      const text = this.fruitText(symbol, fruit.radius);
+      text.updateText(true);
+      const whole = text.texture;
+      const rects = halfRects(whole.frame.width, whole.frame.height);
+      textures = {};
+      for (const side of Object.keys(rects)) {
+        const r = rects[side];
+        textures[side] = new PIXI.Texture(
+          whole.baseTexture,
+          new PIXI.Rectangle(
+            whole.frame.x + r.x,
+            whole.frame.y + r.y,
+            r.width,
+            r.height
+          )
+        );
+      }
+      this.halfTextures.set(key, textures);
+    }
+    return textures;
+  }
 
-    this.textContainer.addChild(text);
+  // Draws one half of a sliced fruit where the server says it is.
+  drawHalf(fruit) {
+    const texture = this.halfTexturesFor(fruit)[fruit.half];
+    const anchor = HALF_ANCHORS[fruit.half];
+    if (!texture || !anchor) return;
+
+    const sprite = new PIXI.Sprite(texture);
+    sprite.anchor.set(anchor.x, anchor.y);
+    sprite.x = fruit.x * this.CELL_SIZE + this.CELL_SIZE / 2;
+    sprite.y = fruit.y * this.CELL_SIZE + this.CELL_SIZE / 2;
+
+    this.textContainer.addChild(sprite);
   }
 
   updateConnectionStatus(connected) {

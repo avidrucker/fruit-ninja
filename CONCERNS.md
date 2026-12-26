@@ -103,3 +103,26 @@ Things noticed in this repository that could be a bug, a problem or a point of c
 ### C-017: Follows C-012 and C-015. Issue 15 has a new headline
 - **What:** `C-012` and `C-015` name issue 15 by its first headline. After Avi disagreed with how the size rules were worded (voice, 2026-12-26), issue 15 was rewritten and is now "Slow the fruit a little; one fixed size per fruit type, similar across types, bananas a little bigger".
 - **Why it matters:** only so a reader of `C-012` or `C-015` finds the right issue.
+
+### C-018: Follows C-010. A watching player's big score number rose with another player's slices
+- **What:** in a two-player session, only Player A sliced. Player B's "Score" number showed the same value as Player A's (16, then 56, then 64 in three captured frames; 165 for both at the end), while the leaderboard on both screens showed Player B with 0.
+- **How it is known:** Observed, 2026-12-26, on the `issue-20-sliced-halves` branch (based on `61c80f2`; the score code is unchanged from `61c80f2`), two headless Chrome pages against a local backend.
+- **Why it matters:** it confirms by observation what `C-010` and issue 2 had only read from the code: the big number counts every player's points.
+- **Related:** issue 2, "Suspected: on-screen score increases when any player in the room slices", which holds Avi's decisions on what the display should be.
+
+### C-019: The halves' speeds are a first guess
+- **What:** how fast halves move apart, their small hop, and their gravity (`HALVES` in `backend/src/game/fruit-worker/fruit-worker.service.ts`) were chosen without playing. In the 2026-12-26 recordings the two halves are already well apart a few frames after the cut.
+- **How it is known:** stated by Claude, who chose them; the recordings were made in software rendering at a low frame rate (see `C-012`).
+- **What would settle it:** Avi judging it in a real browser.
+
+### C-020: No automated test checks that every player's browser receives the same halves
+- **What:** the Jest specs check the single update the server sends to a room. That each connected browser actually receives it is shown only by one recorded session: Player A and Player B each received 1477 updates containing halves, and all 1477 were identical between them.
+- **How it is known:** Observed once, 2026-12-26, by reading both pages' websocket frames in a scripted two-player session.
+- **Why it matters:** a recording is not a standing check; a later change could break it unnoticed.
+- **What would settle it:** a real-socket test, which needs `socket.io-client` as a backend development dependency.
+- **Related:** issue 13, "Tests that observe and measure score display, tracking and sync across players", which sets up real-socket tests.
+
+### C-021: The slicing player waits for the server before seeing halves
+- **What:** halves are created by the server, so the slicing player sees them only after the slice message reaches the server and the next update comes back.
+- **How it is known:** Read (it follows from the design in issue 20). The delay has not been measured; the 2026-12-26 session ran on one machine with no network delay.
+- **Related:** issue 23, "Research: making slicing look immediate for the slicer and for watching players (prediction, interpolation, lag compensation)".
