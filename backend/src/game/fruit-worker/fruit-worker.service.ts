@@ -2,7 +2,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { MatrixService } from '../matrix/matrix.service';
 import { GameEventsService } from '../events/game-events.service';
-import { Fruit } from '../fruit.entity';
+import { Fruit, HalfSide } from '../fruit.entity';
 import { FruitSymbol } from '../fruit.types';
 
 interface FruitConfig {
@@ -38,12 +38,45 @@ export const LAUNCH = {
   inwardSpeedMax: 0.5,
 };
 
+// How a sliced fruit is split. 'vertical' means the cut line runs top to bottom, leaving a left and a right half;
+// 'horizontal' means it runs side to side, leaving a top and a bottom half.
+export type SplitDirection = 'vertical' | 'horizontal';
+
+// The part of a swipe that hit a fruit: how far it moved sideways (dx) and up or down (dy). Only the two sizes
+// are compared, so the unit does not matter.
+export interface Swipe {
+  dx: number;
+  dy: number;
+}
+
+// The split a swipe gives: vertical when it moved further up or down than sideways, horizontal otherwise.
+// A tie, and a swipe that is missing or not made of real numbers, gives horizontal.
+export function splitDirection(swipe?: Partial<Swipe> | null): SplitDirection {
+  const dx = Number(swipe?.dx);
+  const dy = Number(swipe?.dy);
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return 'horizontal';
+  return Math.abs(dy) > Math.abs(dx) ? 'vertical' : 'horizontal';
+}
+
+// The halves' numbers. Positions are in matrix cells (y grows downward) and speeds in cells per tick.
+export const HALVES = {
+  gravity: 1 / 40,
+  // How fast the two halves move apart, across the cut line.
+  apartSpeed: 0.25,
+  // A small hop at the moment of the cut (negative is up the screen).
+  hopSpeed: -0.3,
+  // A half is removed once its centre is this far outside the 100-cell playfield.
+  removeMargin: 15,
+};
+
 @Injectable()
 export class FruitWorkerService implements OnModuleInit {
   private gameRooms: Map<
     string,
     {
       fruits: Fruit[];
+      // The halves of sliced fruit, still falling. They are not fruit: they cannot be sliced and score nothing.
+      halves: Fruit[];
       intervalId: NodeJS.Timeout;
       mode: SpawnMode;
     }
@@ -106,6 +139,12 @@ export class FruitWorkerService implements OnModuleInit {
     return process.env.FRUIT_SPAWN_MODE === 'fall' ? 'fall' : 'launch';
   }
 
+  // Whether a sliced fruit leaves two falling halves. On, unless the environment variable FRUIT_HALVES is 'off',
+  // in which case a sliced fruit just disappears (how the game worked before halves).
+  halvesEnabled(): boolean {
+    return process.env.FRUIT_HALVES !== 'off';
+  }
+
   startGameForRoom(
     roomCode: string,
     mode: SpawnMode = this.defaultSpawnMode(),
@@ -117,6 +156,7 @@ export class FruitWorkerService implements OnModuleInit {
     this.gameRooms.set(roomCode, {
       mode,
       fruits: [],
+      halves: [],
       intervalId: setInterval(() => {
         this.moveFruitsForRoom(roomCode);
       }, 16), // 60 FPS: 1000ms / 60 ≈ 16ms per frame
@@ -259,20 +299,37 @@ export class FruitWorkerService implements OnModuleInit {
       }
     }
 
+    this.moveHalves(room);
+
     this.events.broadcastMatrix({
       roomCode,
       matrix: this.matrix.getMatrix(),
-      fruits: room.fruits.map((f) => ({
-        id: f.id,
-        name: f.name,
-        symbol: f.symbol,
-        // Whole cells: launched fruit keep fractions of a cell between ticks, and clients expect whole numbers.
-        x: Math.round(f.x),
-        y: Math.round(f.y),
-        speed: f.initialSpeed || f.speed,
-        score: f.score,
-        radius: f.radius,
-      })),
+      fruits: [
+        ...room.fruits.map((f) => ({
+          id: f.id,
+          name: f.name,
+          symbol: f.symbol,
+          // Whole cells: launched fruit keep fractions of a cell between ticks, and clients expect whole numbers.
+          x: Math.round(f.x),
+          y: Math.round(f.y),
+          speed: f.initialSpeed || f.speed,
+          score: f.score,
+          radius: f.radius,
+        })),
+        // Halves travel in the same list, marked with `half`. They are never in the matrix, so a client draws
+        // them from this list, at these positions (hundredths of a cell, for smooth falling).
+        ...room.halves.map((h) => ({
+          id: h.id,
+          name: h.name,
+          symbol: h.symbol,
+          x: Math.round(h.x * 100) / 100,
+          y: Math.round(h.y * 100) / 100,
+          speed: h.initialSpeed || h.speed,
+          score: 0,
+          radius: h.radius,
+          half: h.half,
+        })),
+      ],
     });
   }
 
@@ -305,6 +362,50 @@ export class FruitWorkerService implements OnModuleInit {
     room.fruits = kept;
   }
 
+  // One tick for the halves of sliced fruit, in every mode: gravity, then movement. A half is removed once it
+  // is well outside the playfield.
+  private moveHalves(room: { halves: Fruit[] }) {
+    const low = -HALVES.removeMargin;
+    const high = 100 + HALVES.removeMargin;
+    room.halves = room.halves.filter((h) => {
+      h.dy += HALVES.gravity;
+      h.x += h.dx;
+      h.y += h.dy;
+      return h.x >= low && h.x <= high && h.y <= high;
+    });
+  }
+
+  // The two halves a fruit leaves when cut: both start where the fruit was, and move apart across the cut line.
+  private halvesOf(fruit: Fruit, direction: SplitDirection): Fruit[] {
+    const sides: [HalfSide, number, number][] =
+      direction === 'vertical'
+        ? [
+            ['left', -HALVES.apartSpeed, HALVES.hopSpeed],
+            ['right', HALVES.apartSpeed, HALVES.hopSpeed],
+          ]
+        : [
+            ['top', 0, HALVES.hopSpeed - HALVES.apartSpeed],
+            ['bottom', 0, HALVES.hopSpeed + HALVES.apartSpeed],
+          ];
+
+    return sides.map(
+      ([half, dx, dy]) =>
+        new Fruit({
+          name: fruit.name,
+          symbol: fruit.symbol,
+          radius: fruit.radius,
+          score: 0,
+          speed: fruit.speed,
+          initialSpeed: fruit.initialSpeed,
+          x: fruit.x,
+          y: fruit.y,
+          dx,
+          dy,
+          half,
+        }),
+    );
+  }
+
   // Utility methods for game control
   setGlobalSpeedMultiplierForRoom(roomCode: string, multiplier: number) {
     const room = this.gameRooms.get(roomCode);
@@ -334,7 +435,14 @@ export class FruitWorkerService implements OnModuleInit {
     };
   }
 
-  sliceFruit(roomCode: string, fruitId: string): number {
+  // Slices a whole fruit: removes it, leaves its two halves (unless halves are switched off), and gives its score.
+  // The swipe decides whether the split is vertical or horizontal. Gives 0, and changes nothing, when the id is
+  // not a whole fruit in this room: an unknown id, a fruit already sliced, or a half.
+  sliceFruit(
+    roomCode: string,
+    fruitId: string,
+    swipe?: Partial<Swipe> | null,
+  ): number {
     const room = this.gameRooms.get(roomCode);
     if (!room) return 0;
 
@@ -346,6 +454,10 @@ export class FruitWorkerService implements OnModuleInit {
     this.matrix.clearFruit(fruit);
 
     room.fruits.splice(fruitIndex, 1);
+
+    if (this.halvesEnabled()) {
+      room.halves.push(...this.halvesOf(fruit, splitDirection(swipe)));
+    }
 
     return fruit.score;
   }

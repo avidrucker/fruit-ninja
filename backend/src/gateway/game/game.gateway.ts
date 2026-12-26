@@ -77,7 +77,7 @@ export class GameGateway implements OnGatewayDisconnect, OnModuleInit {
       } else {
         console.log(`Player ${client.id} has already reconnected`);
       }
-    }, 2000); 
+    }, 2000);
 
     this.disconnectTimers.set(client.id, timer);
   }
@@ -145,11 +145,23 @@ export class GameGateway implements OnGatewayDisconnect, OnModuleInit {
   }
 
   @SubscribeMessage('slice')
-  handleSlice(client: Socket, payload: { fruitId: string; roomCode: string }) {
+  handleSlice(
+    client: Socket,
+    payload: {
+      fruitId: string;
+      roomCode: string;
+      // The part of the swipe that hit the fruit; it decides a vertical or a horizontal split.
+      swipe?: { dx: number; dy: number };
+    },
+  ) {
     const room = this.roomService.getRoomBySocket(client);
     if (!room || !room.isGameStarted || room.code !== payload.roomCode) return;
 
-    const score = this.fruitWorker.sliceFruit(room.code, payload.fruitId);
+    const score = this.fruitWorker.sliceFruit(
+      room.code,
+      payload.fruitId,
+      payload.swipe,
+    );
     if (score > 0) {
       this.roomService.updatePlayerScore(room.code, client.id, score);
       this.events.broadcastScore(score, room.code);

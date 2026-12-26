@@ -23,6 +23,7 @@ A stunning real-time multiplayer fruit ninja game with modern UI design, room-ba
 - **Advanced Slicing**: Mouse/touch slicing with visual trails and particle effects
 - **Dynamic Physics**: Gravity simulation with realistic fruit movement
 - **Side Launch**: Fruit are thrown inward and upward from the left or right edge, slow at the top of their arc, and fall out through the bottom. Start the backend with `FRUIT_SPAWN_MODE=fall` to get the older behavior, where fruit drop from the top
+- **Sliced Halves**: A sliced fruit splits into two halves that fall: left and right when the swipe was more vertical, top and bottom when it was more horizontal. The server creates and moves the halves, so every player in the room sees the same ones. Halves cannot be sliced. Start the backend with `FRUIT_HALVES=off` to have sliced fruit just disappear, as before
 - **Score System**: Points based on fruit rarity and player skill
 - **Visual Effects**: Slice trails, particle explosions, and smooth transitions
 
