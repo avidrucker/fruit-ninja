@@ -1,0 +1,19 @@
+claim: fruit are close in size (±5% within a type)
+arm: prove
+suite: backend-unit
+break: each fruit is its type's size ±30%
+kill: the world and the fruit keeps sizes close: the largest type is at most 1.6 times the smallest, each within ±5%
+
+diff --git a/backend/src/game/fruit-physics.ts b/backend/src/game/fruit-physics.ts
+index 4f7f537..2d23802 100644
+--- a/backend/src/game/fruit-physics.ts
++++ b/backend/src/game/fruit-physics.ts
+@@ -31,7 +31,7 @@ export const FRUIT_TYPES: readonly FruitConfig[] = [
+ ];
+ 
+ /** Each fruit is its type's size ± this fraction. */
+-export const SIZE_JITTER = 0.05;
++export const SIZE_JITTER = 0.3;
+ /** Share of fruit thrown in from each side; the rest come up from the bottom. */
+ export const SIDE_SHARE = 0.125;
+ 

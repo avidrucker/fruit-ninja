@@ -1,0 +1,22 @@
+claim: a player with their rejoin token can come back mid-game
+arm: prove
+suite: backend-unit
+break: a returning player is refused while a game is running
+kill: RoomService moving from the landing page to the game page (the reported join bug) lets a player with a token back in mid-game, but no newcomers
+kill: RoomService leaving lets a player who stepped away mid-game come back any time before the round ends
+kill: RoomService leaving Leave removes the player at once and hands ownership on
+kill: GameGateway a player who comes back mid-round is sent the fruit already in the air
+note: kill lines marked (later test) name tests written after this break was first predicted; the last kill line (a player who comes back mid-round is sent the fruit already in the air) was added after this run showed it, since a refused rejoin gets no fruit
+
+diff --git a/backend/src/game/room/room.service.ts b/backend/src/game/room/room.service.ts
+index eea1701..db36f7d 100644
+--- a/backend/src/game/room/room.service.ts
++++ b/backend/src/game/room/room.service.ts
+@@ -104,6 +104,7 @@ export class RoomService implements OnModuleDestroy {
+       : undefined;
+ 
+     if (returning) {
++      if (room.isGameStarted) return fail(GAME_IN_PROGRESS);
+       if (returning.socketId !== socketId) this.vacate(socketId);
+       // Another live page held this seat (the same player opened a second tab): it loses it.
+       const displacedSocketId =

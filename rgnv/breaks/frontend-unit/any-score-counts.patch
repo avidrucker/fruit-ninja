@@ -1,0 +1,19 @@
+claim: only this player's score updates change the shown score
+arm: prove
+suite: frontend-unit
+break: every score:update is taken as this player's
+kill: rounds only this player's score updates count
+
+diff --git a/frontend/src/lib/game-state.js b/frontend/src/lib/game-state.js
+index ed96421..6ab733d 100644
+--- a/frontend/src/lib/game-state.js
++++ b/frontend/src/lib/game-state.js
+@@ -78,7 +78,7 @@ export function reduce(s, e) {
+     case "started":
+       return play(s, e.endTime);
+     case "score":
+-      return e.playerId === s.myId ? { ...s, score: e.total } : s;
++      return { ...s, score: e.total };
+     case "leaderboard":
+       return { ...s, leaderboard: e.leaderboard };
+     case "ended":

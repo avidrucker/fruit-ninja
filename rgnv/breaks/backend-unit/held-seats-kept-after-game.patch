@@ -1,0 +1,18 @@
+claim: when the round ends, seats held for absent players are released and an empty room is deleted
+arm: prove
+suite: backend-unit
+break: endGame no longer starts the grace period for players who are away
+kill: RoomService leaving keeps an absent player’s seat for the rest of the game, then deletes the empty room
+
+diff --git a/backend/src/game/room/room.service.ts b/backend/src/game/room/room.service.ts
+index eea1701..020136c 100644
+--- a/backend/src/game/room/room.service.ts
++++ b/backend/src/game/room/room.service.ts
+@@ -247,7 +247,6 @@ export class RoomService implements OnModuleDestroy {
+     this.fruitWorker.stopGameForRoom(roomCode);
+     this.events.next({ type: 'ended', roomCode, leaderboard: this.leaderboard(room) });
+     // Seats held for players who were away during the game now get the usual grace period.
+-    for (const p of room.players.values()) if (p.socketId === null) this.startGrace(roomCode, p);
+     this.armIdleTimer(room);
+   }
+ 

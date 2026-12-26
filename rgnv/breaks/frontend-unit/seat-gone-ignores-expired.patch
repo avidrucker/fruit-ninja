@@ -1,0 +1,21 @@
+claim: a seat that expired mid-round is forgotten, decided by the refusal code
+arm: prove
+suite: frontend-unit
+break: seatIsGone recognises only room-not-found
+kill: submitForm: joining forgets a held seat the server says is gone (game-in-progress)
+kill: rejoinSeat an expired seat mid-game is explained and forgotten
+kill: small helpers seatIsGone("game-in-progress") is true
+
+diff --git a/frontend/src/lib/lobby.js b/frontend/src/lib/lobby.js
+index 3807335..3219ae6 100644
+--- a/frontend/src/lib/lobby.js
++++ b/frontend/src/lib/lobby.js
+@@ -10,7 +10,7 @@ import { enterRoom } from "./room-client.js";
+  * seat expired and the round is running. Other refusals (an unreachable server) are temporary.
+  * @param {import('./protocol.js').RefusalCode} code
+  */
+-export const seatIsGone = (code) => code === "room-not-found" || code === "game-in-progress";
++export const seatIsGone = (code) => code === "room-not-found";
+ 
+ /** @param {SavedSeat} seat */
+ export const rejoinLabel = (seat) => `Rejoin ${seat.roomCode} as ${seat.username}`;

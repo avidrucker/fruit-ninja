@@ -1,0 +1,17 @@
+{
+  "_comment": "The arc formula's contract: backend (fruit-physics.ts) and frontend (lib/arc.js) are both tested against these cases, so the server and the browser agree on where every fruit is.",
+  "world": { "width": 160, "height": 90, "gravity": 130 },
+  "fruit": { "id": "f", "name": "Apple", "symbol": "🍎", "radius": 8, "x0": 10, "y0": 98, "vx": 20, "vy": -100, "angle0": 0.5, "spin": 2, "launchedAt": 1000 },
+  "positions": [
+    { "now": 1000, "x": 10, "y": 98, "angle": 0.5 },
+    { "now": 1500, "x": 20, "y": 64.25, "angle": 1.5 },
+    { "now": 2000, "x": 30, "y": 63, "angle": 2.5 },
+    { "now": 2500, "x": 40, "y": 94.25, "angle": 3.5 },
+    { "now": 3000, "x": 50, "y": 158, "angle": 4.5 }
+  ],
+  "gone": [
+    { "now": 1000, "gone": false, "why": "just launched, below the bottom edge but rising" },
+    { "now": 2500, "gone": false, "why": "falling, still overlapping the field" },
+    { "now": 2600, "gone": true, "why": "falling and wholly below the field (y - r > height)" }
+  ]
+}

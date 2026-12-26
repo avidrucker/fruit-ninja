@@ -1,0 +1,20 @@
+claim: fruit thrown from the bottom go mostly upwards, not across the field
+arm: prove
+suite: backend-unit
+break: the peak may be anywhere between a fifth and four fifths of the width, whatever the start
+kill: launchFruit: lobbed from the bottom and the sides peaks bottom fruit in the upper half, away from the side edges, mostly straight up
+kill: launchFruit: lobbed from the bottom and the sides keeps a lobbed fruit in the air for 1.5 to 3.2 seconds
+
+diff --git a/backend/src/game/fruit-physics.ts b/backend/src/game/fruit-physics.ts
+index 4f7f537..6a69bb8 100644
+--- a/backend/src/game/fruit-physics.ts
++++ b/backend/src/game/fruit-physics.ts
+@@ -80,7 +80,7 @@ export function launchFruit(
+     from = { x: between(rng, 0.15 * W, 0.85 * W), y: H + radius };
+     const drift = between(rng, -0.2 * W, 0.2 * W);
+     apex = {
+-      x: Math.min(0.8 * W, Math.max(0.2 * W, from.x + drift)),
++      x: drift * 0 + between(rng, 0.2 * W, 0.8 * W),
+       y: between(rng, 0.05 * H, 0.5 * H),
+     };
+   }

@@ -1,170 +1,193 @@
+import { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import {
+  OnGatewayDisconnect,
+  SubscribeMessage,
   WebSocketGateway,
   WebSocketServer,
-  SubscribeMessage,
-  OnGatewayDisconnect,
 } from '@nestjs/websockets';
+import { Subscription } from 'rxjs';
 import { Server, Socket } from 'socket.io';
-import { RoomService } from '../../game/room/room.service';
-import { FruitWorkerService } from '../../game/fruit-worker/fruit-worker.service';
+import { FRONTEND_ORIGINS } from '../../config';
 import { GameEventsService } from '../../game/events/game-events.service';
-import { OnModuleInit } from '@nestjs/common';
+import { FruitWorkerService } from '../../game/fruit-worker/fruit-worker.service';
+import { RoomService } from '../../game/room/room.service';
+import { comboBonus } from '../../game/fruit-physics';
+import {
+  field,
+  parseOptionalToken,
+  parseSlice,
+  parseRoomCode,
+  parseUsername,
+} from '../../game/validation';
+import type {
+  Ack,
+  ClientToServerEvents,
+  Refusal,
+  RefusalCode,
+  Seat,
+  ServerToClientEvents,
+} from '../../shared/protocol';
 
-interface CreateRoomDto {
-  username: string;
-}
+/** A failed parse or room operation, as the client receives it. */
+const refuse = ({ code, error }: { code: RefusalCode; error: string }): Refusal => ({
+  success: false,
+  code,
+  error,
+});
 
-interface JoinRoomDto {
-  roomCode: string;
-  username: string;
-  isRejoin?: boolean;
-}
+export type GameServer = Server<ClientToServerEvents, ServerToClientEvents>;
+export type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
 
-@WebSocketGateway({ cors: true })
-export class GameGateway implements OnGatewayDisconnect, OnModuleInit {
+/**
+ * Translates socket messages into RoomService calls and sends the results out. Handlers return
+ * their ack value; Nest passes it to the client's callback.
+ */
+@WebSocketGateway({ cors: { origin: FRONTEND_ORIGINS } })
+export class GameGateway implements OnGatewayDisconnect, OnModuleInit, OnModuleDestroy {
+  @WebSocketServer()
+  server!: GameServer;
+
+  private subscriptions: Subscription[] = [];
+
   constructor(
     private readonly events: GameEventsService,
     private readonly fruitWorker: FruitWorkerService,
     private readonly roomService: RoomService,
   ) {}
 
-  @WebSocketServer()
-  server: Server;
-
-  onModuleInit() {
-    this.events.matrixUpdate$.subscribe((update) => {
-      this.server.to(update.roomCode).emit('matrix:update', update);
-    });
-
-    this.events.scoreUpdate$.subscribe((update) => {
-      this.server.to(update.roomCode).emit('score:update', update);
-    });
+  onModuleInit(): void {
+    this.subscriptions = [
+      this.events.fruitsLaunched$.subscribe(({ roomCode, fruits }) =>
+        this.server.to(roomCode).emit('fruits:launch', { fruits, serverNow: this.fruitWorker.now() }),
+      ),
+      this.roomService.events$.subscribe((event) => {
+        if (event.type === 'roster')
+          this.server.to(event.roomCode).emit('players:update', { players: event.players });
+        else if (event.type === 'ended')
+          this.server.to(event.roomCode).emit('game:end', { leaderboard: event.leaderboard });
+        else {
+          this.server.to(event.roomCode).emit('room:closed', { reason: event.reason });
+          this.server.in(event.roomCode).socketsLeave(event.roomCode);
+        }
+      }),
+    ];
   }
 
-  private disconnectTimers: Map<string, NodeJS.Timeout> = new Map();
+  onModuleDestroy(): void {
+    this.subscriptions.forEach((s) => s.unsubscribe());
+  }
 
-  handleDisconnect(client: Socket) {
-    const existingTimer = this.disconnectTimers.get(client.id);
-    if (existingTimer) {
-      clearTimeout(existingTimer);
-      this.disconnectTimers.delete(client.id);
-    }
-
-    const room = this.roomService.getRoomBySocket(client);
-    if (!room) return;
-
-    const timer = setTimeout(() => {
-      if (room.players.has(client.id)) {
-        console.log(
-          `Grace period ended for ${client.id}, removing from room ${room.code}`,
-        );
-
-        const players = Array.from(room.players.values())
-          .filter((p) => p.id !== client.id)
-          .map((p) => ({
-            id: p.id,
-            username: p.username,
-            isOwner: p.isOwner,
-          }));
-
-        this.roomService.leaveRoom(client);
-        this.disconnectTimers.delete(client.id);
-
-        if (players.length > 0) {
-          console.log('Notifying remaining players:', players);
-          this.server.to(room.code).emit('player_joined', { players });
-        }
-      } else {
-        console.log(`Player ${client.id} has already reconnected`);
-      }
-    }, 2000);
-
-    this.disconnectTimers.set(client.id, timer);
+  handleDisconnect(client: GameSocket): void {
+    this.swipes.delete(client.id);
+    this.roomService.disconnect(client.id);
   }
 
   @SubscribeMessage('create_room')
-  handleCreateRoom(client: Socket, data: CreateRoomDto) {
-    const result = this.roomService.createRoom(client, data.username);
-    if (result.success) {
-      return { success: true, roomCode: result.roomCode };
-    }
-    return { success: false, error: 'Failed to create room' };
+  handleCreateRoom(client: GameSocket, payload: unknown): Ack<Seat> {
+    const username = parseUsername(field(payload, 'username'));
+    if (!username.ok) return refuse(username);
+    const seat = this.roomService.createRoom(client.id, username.value);
+    this.enterSocketRoom(client, seat.roomCode);
+    return { success: true, ...seat };
   }
 
   @SubscribeMessage('join_room')
-  handleJoinRoom(client: Socket, data: JoinRoomDto) {
-    // Clear any pending disconnect timer for this client
-    const existingTimer = this.disconnectTimers.get(client.id);
-    if (existingTimer) {
-      clearTimeout(existingTimer);
-      this.disconnectTimers.delete(client.id);
-      console.log(`Cleared disconnect timer for rejoining client ${client.id}`);
-    }
+  handleJoinRoom(client: GameSocket, payload: unknown): Ack<Seat> {
+    const code = parseRoomCode(field(payload, 'roomCode'));
+    if (!code.ok) return refuse(code);
+    const token = parseOptionalToken(field(payload, 'rejoinToken'));
+    const username = parseUsername(field(payload, 'username'));
+    // A returning player is known by token; only a new one needs a valid name.
+    if (!username.ok && !token) return refuse(username);
 
     const result = this.roomService.joinRoom(
-      client,
-      data.roomCode,
-      data.username,
+      client.id,
+      code.value,
+      username.ok ? username.value : '',
+      token,
     );
+    if (!result.ok) return refuse(result);
 
-    if (result.success && result.players) {
-      // Only broadcast for new joins, not rejoin attempts
-      if (!data.isRejoin) {
-        console.log(`New player ${client.id} joined room ${data.roomCode}`);
-        this.server.to(data.roomCode).emit('player_joined', {
-          players: result.players,
-        });
-      } else {
-        console.log(`Player ${client.id} rejoined room ${data.roomCode}`);
-      }
-      return { success: true, players: result.players };
+    const { isNewPlayer, displacedSocketId, ...seat } = result.value;
+    if (displacedSocketId) {
+      this.server.to(displacedSocketId).emit('seat:moved');
+      this.server.in(displacedSocketId).socketsLeave(seat.roomCode);
     }
-
-    console.log(`Failed to join room: ${result.error}`);
-    return { success: false, error: result.error };
+    this.enterSocketRoom(client, seat.roomCode);
+    if (isNewPlayer)
+      client.to(seat.roomCode).emit('players:update', { players: seat.players });
+    // Back mid-round: show the fruit already in the air.
+    if (seat.isGameStarted)
+      client.emit('fruits:launch', {
+        fruits: this.fruitWorker.fruitsInFlight(seat.roomCode),
+        serverNow: this.fruitWorker.now(),
+      });
+    return { success: true, ...seat };
   }
 
   @SubscribeMessage('start_game')
-  handleStartGame(client: Socket) {
-    const room = this.roomService.getRoomBySocket(client);
-    if (!room) {
-      return { success: false, error: 'Room not found' };
-    }
-
-    const result = this.roomService.startGame(client, room.code);
-    if (result.success) {
-      this.fruitWorker.startGameForRoom(room.code);
-
-      this.server
-        .to(room.code)
-        .emit('game_started', { endTime: result.endTime });
-      return { success: true };
-    }
-
-    return { success: false, error: result.error };
+  handleStartGame(client: GameSocket): Ack<{ endTime: number }> {
+    const result = this.roomService.startGame(client.id);
+    if (!result.ok) return refuse(result);
+    const { roomCode, endTime } = result.value;
+    this.server.to(roomCode).emit('game_started', { endTime });
+    this.server.to(roomCode).emit('leaderboard:update', {
+      leaderboard: this.roomService.playersOf(roomCode),
+    });
+    return { success: true, endTime };
   }
 
-  @SubscribeMessage('slice')
-  handleSlice(
-    client: Socket,
-    payload: {
-      fruitId: string;
-      roomCode: string;
-      // The part of the swipe that hit the fruit; it decides a vertical or a horizontal split.
-      swipe?: { dx: number; dy: number };
-    },
-  ) {
-    const room = this.roomService.getRoomBySocket(client);
-    if (!room || !room.isGameStarted || room.code !== payload.roomCode) return;
+  @SubscribeMessage('leave_room')
+  handleLeaveRoom(client: GameSocket): Ack {
+    const result = this.roomService.leaveRoom(client.id);
+    if (!result.ok) return refuse(result);
+    void client.leave(result.value.roomCode);
+    return { success: true };
+  }
 
-    const score = this.fruitWorker.sliceFruit(
-      room.code,
-      payload.fruitId,
-      payload.swipe,
-    );
-    if (score > 0) {
-      this.roomService.updatePlayerScore(room.code, client.id, score);
-      this.events.broadcastScore(score, room.code);
-    }
+  @SubscribeMessage('close_room')
+  handleCloseRoom(client: GameSocket): Ack {
+    const result = this.roomService.closeRoom(client.id);
+    return result.ok ? { success: true } : refuse(result);
+  }
+
+  /** The current swipe of each connection, and how many fruit it has cut: for combos. */
+  private swipes = new Map<string, { swipe: number; cut: number }>();
+
+  @SubscribeMessage('slice')
+  handleSlice(client: GameSocket, payload: unknown): void {
+    const slice = parseSlice(payload);
+    const roomCode = this.roomService.activeRoomOf(client.id);
+    if (!slice || !roomCode) return;
+
+    const cut = this.fruitWorker.sliceFruits(roomCode, slice.fruitIds, slice.from, slice.to);
+    if (cut.length === 0) return;
+    const previous = this.swipes.get(client.id);
+    const before = previous?.swipe === slice.swipe ? previous.cut : 0;
+    const inSwipe = before + cut.length;
+    this.swipes.set(client.id, { swipe: slice.swipe, cut: inSwipe });
+
+    const gained = cut.length + comboBonus(before, cut.length);
+    const scored = this.roomService.addScore(client.id, gained);
+    if (!scored) return;
+    this.server.to(roomCode).emit('fruits:sliced', {
+      ids: cut.map((f) => f.id),
+      by: scored.playerId,
+      from: slice.from,
+      to: slice.to,
+    });
+    client.emit('score:update', {
+      playerId: scored.playerId,
+      gained,
+      total: scored.total,
+      combo: inSwipe >= 3 ? inSwipe : 0,
+    });
+    this.server.to(roomCode).emit('leaderboard:update', { leaderboard: scored.leaderboard });
+  }
+
+  /** A connection belongs to at most one game room at a time. */
+  private enterSocketRoom(client: GameSocket, roomCode: string): void {
+    for (const r of client.rooms) if (r !== client.id && r !== roomCode) void client.leave(r);
+    void client.join(roomCode);
   }
 }

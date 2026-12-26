@@ -1,0 +1,20 @@
+claim: a page that leaves the room for good forgets its seat
+arm: prove
+suite: frontend-unit
+break: the forgetSeat effect is dropped
+kill: leaving the page for good {"reason": "The owner closed the room", "type": "closed"} mid-game: stop drawing and rejoining, forget the seat, say why, go back
+kill: leaving the page for good {"reason": "Room not found", "type": "lost"} mid-game: stop drawing and rejoining, forget the seat, say why, go back
+kill: leaving the page for good {"type": "left"} mid-game: stop drawing and rejoining, forget the seat, say why, go back
+
+diff --git a/frontend/src/lib/game-state.js b/frontend/src/lib/game-state.js
+index ed96421..e412d94 100644
+--- a/frontend/src/lib/game-state.js
++++ b/frontend/src/lib/game-state.js
+@@ -140,7 +140,6 @@ export function effects(prev, next) {
+   if (!TERMINAL.has(prev.phase) && TERMINAL.has(next.phase)) out.push({ type: "stopRejoining" });
+   if (prev.phase !== "gone" && next.phase === "gone" && next.farewell)
+     out.push(
+-      { type: "forgetSeat" },
+       { type: "toast", message: `${next.farewell.message}. Returning to the lobby…`, tone: next.farewell.tone },
+       { type: "navigate", to: "./landing.html", afterMs: 2000 },
+     );

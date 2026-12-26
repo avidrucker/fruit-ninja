@@ -757,3 +757,19 @@ body {
   transform: translateY(-2px);
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
 }
+/* Leave / Close room controls */
+.room-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 12px;
+}
+#stats #soundBtn,
+#stats #leaveGameBtn {
+  margin-top: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.game-over-content .leave-btn {
+  margin-top: 10px;
+}

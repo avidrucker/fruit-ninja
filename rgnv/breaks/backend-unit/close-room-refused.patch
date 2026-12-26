@@ -1,0 +1,23 @@
+claim: only the owner can close a room
+arm: prove
+suite: backend-unit
+break: closing is refused for everyone, the owner included
+kill: RoomService closing rooms only the owner can close; everyone is told why and the room is gone
+kill: GameGateway close_room tells the room why and empties the socket.io room
+kill: RoomService closing rooms closing a room leaves none of its timers running
+note: note: kill lines marked (later test) name tests written after this break was first predicted; they were added by reading those tests, before this version was run (closing a room leaves none of its timers running)
+
+diff --git a/backend/src/game/room/room.service.ts b/backend/src/game/room/room.service.ts
+index 691d01f..be4a396 100644
+--- a/backend/src/game/room/room.service.ts
++++ b/backend/src/game/room/room.service.ts
+@@ -158,8 +158,7 @@ export class RoomService implements OnModuleDestroy {
+     const room = seat && this.rooms.get(seat.roomCode);
+     if (!seat || !room) return NOT_IN_ROOM;
+     if (room.ownerId !== seat.playerId) return fail('not-owner', 'Only the room owner can close the room');
+-    this.close(room, 'The owner closed the room');
+-    return { ok: true, value: { roomCode: room.code } };
++    return fail('not-owner', 'Only the room owner can close the room');
+   }
+ 
+   startGame(socketId: string): Result<{ roomCode: string; endTime: number }> {

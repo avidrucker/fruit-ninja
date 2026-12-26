@@ -1,0 +1,19 @@
+claim: typing the code of a room this browser holds a seat in takes the seat back
+arm: prove
+suite: frontend-unit
+break: the join form never sends the remembered token
+kill: submitForm: joining takes back a seat this browser holds in that room, keeping the name it had there
+
+diff --git a/frontend/src/lib/lobby.js b/frontend/src/lib/lobby.js
+index 9e0e99a..f8ff6ef 100644
+--- a/frontend/src/lib/lobby.js
++++ b/frontend/src/lib/lobby.js
+@@ -36,7 +36,7 @@ export async function submitForm(socket, seats, form) {
+     socket,
+     form.mode === "create"
+       ? { mode: "create", username }
+-      : { mode: "join", username, roomCode, rejoinToken: held?.rejoinToken },
++      : { mode: "join", username, roomCode },
+   );
+   if (res.success) {
+     seats.save(res, held?.username ?? username);

@@ -1,0 +1,24 @@
+claim: a combo of n fruit (n ≥ 3) in one swipe is worth n extra
+arm: prove
+suite: backend-unit
+break: comboBonus is always 0
+kill: comboBonus (Fruit Ninja: n fruit in one swipe, n ≥ 3, is worth n extra) 0 already cut, 3 more → +3
+kill: comboBonus (Fruit Ninja: n fruit in one swipe, n ≥ 3, is worth n extra) 2 already cut, 1 more → +3
+kill: comboBonus (Fruit Ninja: n fruit in one swipe, n ≥ 3, is worth n extra) 3 already cut, 1 more → +1
+kill: comboBonus (Fruit Ninja: n fruit in one swipe, n ≥ 3, is worth n extra) 0 already cut, 5 more → +5
+kill: comboBonus (Fruit Ninja: n fruit in one swipe, n ≥ 3, is worth n extra) 4 already cut, 2 more → +2
+kill: comboBonus (Fruit Ninja: n fruit in one swipe, n ≥ 3, is worth n extra) adds up to n for a combo of n, however the swipe arrives
+kill: GameGateway slice counts a combo across the messages of one swipe: the third fruit brings +3, the fourth +1
+
+diff --git a/backend/src/game/fruit-physics.ts b/backend/src/game/fruit-physics.ts
+index 4f7f537..7061a79 100644
+--- a/backend/src/game/fruit-physics.ts
++++ b/backend/src/game/fruit-physics.ts
+@@ -183,6 +183,6 @@ export function wasCut(
+  */
+ export function comboBonus(before: number, added: number): number {
+   let bonus = 0;
+-  for (let n = before + 1; n <= before + added; n++) bonus += n === 3 ? 3 : n > 3 ? 1 : 0;
++  for (let n = before + 1; n <= before + added; n++) bonus += 0 * n;
+   return bonus;
+ }

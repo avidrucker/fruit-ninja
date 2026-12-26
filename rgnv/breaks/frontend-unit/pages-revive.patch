@@ -1,0 +1,19 @@
+claim: a page that left the room, or whose seat moved to another tab, stays out
+arm: prove
+suite: frontend-unit
+break: terminal phases accept later events
+kill: leaving the page for good once gone, later messages change nothing and repeat no effects
+kill: another tab took the seat nothing afterwards (a new round, a roster) brings this page back
+
+diff --git a/frontend/src/lib/game-state.js b/frontend/src/lib/game-state.js
+index ed96421..6852069 100644
+--- a/frontend/src/lib/game-state.js
++++ b/frontend/src/lib/game-state.js
+@@ -65,7 +65,6 @@ const leave = (s, message, tone) => ({ ...s, phase: "gone", endTime: null, farew
+ 
+ /** @param {GameState} s @param {GameEvent} e @returns {GameState} */
+ export function reduce(s, e) {
+-  if (TERMINAL.has(s.phase)) return s; // nothing brings a moved or departed page back
+   switch (e.type) {
+     case "seat": {
+       const next = { ...s, players: e.seat.players };

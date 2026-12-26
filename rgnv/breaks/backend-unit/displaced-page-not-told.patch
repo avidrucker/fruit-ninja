@@ -1,0 +1,20 @@
+claim: a page whose seat another tab took is told so
+arm: prove
+suite: backend-unit
+break: joinRoom never reports the displaced connection
+kill: RoomService leaving a second page with the same token takes the seat and names the page that lost it
+kill: GameGateway tells a page whose seat was taken by another tab of the same player
+
+diff --git a/backend/src/game/room/room.service.ts b/backend/src/game/room/room.service.ts
+index eea1701..bd55dec 100644
+--- a/backend/src/game/room/room.service.ts
++++ b/backend/src/game/room/room.service.ts
+@@ -107,7 +107,7 @@ export class RoomService implements OnModuleDestroy {
+       if (returning.socketId !== socketId) this.vacate(socketId);
+       // Another live page held this seat (the same player opened a second tab): it loses it.
+       const displacedSocketId =
+-        returning.socketId && returning.socketId !== socketId ? returning.socketId : undefined;
++        returning.socketId && returning.socketId !== socketId ? undefined : undefined;
+       if (displacedSocketId) this.seats.delete(displacedSocketId);
+       clearTimeout(returning.graceTimer);
+       returning.graceTimer = undefined;

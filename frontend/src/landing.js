@@ -1,196 +1,139 @@
-import { getSocket } from './socket.js';
+// @ts-check
+// The landing page: wires the form and the "Your rooms" list to lib/lobby.js. Decisions live
+// there (and are unit-tested); this file only reads and writes the page.
+import { getSocket } from "./socket.js";
+import { formIsComplete } from "./lib/room-client.js";
+import { rejoinLabel, rejoinSeat, roomCodeFromUrl, submitForm } from "./lib/lobby.js";
+import { seatStore } from "./lib/session.js";
+/** @typedef {import('./lib/session.js').SavedSeat} SavedSeat */
 
-document.addEventListener('DOMContentLoaded', () => {
-  // Initialize floating fruits animation
-  const fruits = document.querySelectorAll('.background-fruits .fruit');
-  fruits.forEach(fruit => {
-    fruit.style.animationDuration = `${15 + Math.random() * 10}s`;
-  });
+/** @template {HTMLElement} [T=HTMLElement] @param {string} id @returns {T} */
+const $ = (id) => /** @type {T} */ (document.getElementById(id));
 
-  // Initialize logo animation
-  const logoChars = document.querySelectorAll('.logo-char');
-  logoChars.forEach((char, index) => {
-    char.style.animationDelay = `${index * 0.1}s`;
-  });
-
-  // Handle How to Play modal
-  const howToPlayBtn = document.querySelector('.how-to-play');
-  const modal = document.getElementById('howToPlayModal');
-  const closeModalBtn = document.querySelector('.close-modal');
-
-  howToPlayBtn.addEventListener('click', () => {
-    modal.style.display = 'flex';
-    modal.style.opacity = '0';
-    requestAnimationFrame(() => {
-      modal.style.opacity = '1';
-      modal.style.transition = 'opacity 0.3s ease';
-    });
-  });
-
-  closeModalBtn.addEventListener('click', () => {
-    modal.style.opacity = '0';
-    setTimeout(() => {
-      modal.style.display = 'none';
-    }, 300);
-  });
-
-  modal.addEventListener('click', (e) => {
-    if (e.target === modal) {
-      modal.style.opacity = '0';
-      setTimeout(() => {
-        modal.style.display = 'none';
-      }, 300);
-    }
-  });
+document.addEventListener("DOMContentLoaded", () => {
   const socket = getSocket();
+  const seats = seatStore(sessionStorage, localStorage);
+  const choices = /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(".choice"));
+  const usernameInput = /** @type {HTMLInputElement} */ ($("usernameInput"));
+  const roomCodeInput = /** @type {HTMLInputElement} */ ($("roomCodeInput"));
+  const continueBtn = /** @type {HTMLButtonElement} */ ($("continueBtn"));
+  const errorMsg = $("errorMsg");
+  const howToPlayModal = $("howToPlayModal");
 
-  const usernameInput = document.getElementById('usernameInput');
-  const roomCodeInput = document.getElementById('roomCodeInput');
-  const createRoomBtn = document.getElementById('createRoomBtn');
-  const joinRoomBtn = document.getElementById('joinRoomBtn');
+  /** @type {'create' | 'join' | null} */
+  let mode = null;
+  /** One request at a time: a double Enter must not create two rooms. */
+  let busy = false;
 
-  // Create toast container
-  const toastContainer = document.createElement('div');
-  toastContainer.id = 'toastContainer';
-  toastContainer.style.cssText = `
-    position: fixed;
-    top: 20px;
-    right: 20px;
-    z-index: 1000;
-  `;
-  document.body.appendChild(toastContainer);
-
-  function showToast(message, type = 'info') {
-    const toast = document.createElement('div');
-    toast.style.cssText = `
-      padding: 12px 24px;
-      margin-bottom: 10px;
-      border-radius: 4px;
-      color: white;
-      font-size: 14px;
-      opacity: 0;
-      transition: opacity 0.3s ease-in;
-      display: flex;
-      align-items: center;
-      min-width: 200px;
-      box-shadow: 0 3px 6px rgba(0,0,0,0.16);
-    `;
-
-    // Set background color based on type
-    const colors = {
-      error: '#ef4444',
-      success: '#22c55e',
-      info: '#3b82f6',
-      warning: '#f59e0b'
-    };
-    toast.style.backgroundColor = colors[type] || colors.info;
-
-    // Add icon based on type
-    const icons = {
-      error: '❌',
-      success: '✅',
-      info: 'ℹ️',
-      warning: '⚠️'
-    };
-    toast.innerHTML = `
-      <span style="margin-right: 8px;">${icons[type]}</span>
-      <span style="flex-grow: 1;">${message}</span>
-    `;
-
-    toastContainer.appendChild(toast);
-    requestAnimationFrame(() => {
-      toast.style.opacity = '1';
-    });
-
+  /** @param {string} message @param {string} [type] */
+  function showToast(message, type = "info") {
+    const toast = document.createElement("div");
+    toast.className = `toast ${type}`;
+    toast.textContent = message;
+    $("toastContainer").appendChild(toast);
+    requestAnimationFrame(() => toast.classList.add("show"));
     setTimeout(() => {
-      toast.style.opacity = '0';
-      setTimeout(() => {
-        toastContainer.removeChild(toast);
-      }, 300);
+      toast.classList.remove("show");
+      setTimeout(() => toast.remove(), 300);
     }, 3000);
   }
 
-  createRoomBtn.addEventListener('click', async () => {
-    const username = usernameInput.value.trim();
-    if (!username) {
-      showToast('Please enter a username', 'error');
+  /** @param {'create' | 'join'} newMode */
+  function setMode(newMode) {
+    mode = newMode;
+    choices.forEach((c) => c.classList.toggle("active", c.dataset.mode === mode));
+    $("roomField").classList.toggle("show", mode === "join");
+    validate();
+    if (mode === "join") roomCodeInput.focus();
+  }
+
+  function validate() {
+    errorMsg.classList.remove("show");
+    const ok = formIsComplete({ mode, username: usernameInput.value, roomCode: roomCodeInput.value });
+    continueBtn.disabled = !ok;
+    return ok;
+  }
+
+  async function navigate() {
+    if (busy) return;
+    if (!validate() || !mode) {
+      errorMsg.textContent = "Please complete all required fields.";
+      errorMsg.classList.add("show");
       return;
     }
-
-    // Disable button while creating room
-    createRoomBtn.disabled = true;
-    createRoomBtn.textContent = 'Creating...';
-
-    // Check socket connection
-    if (!socket.connected) {
-      console.log('Socket not connected, attempting to connect...');
-      socket.connect();
-      await new Promise(resolve => {
-        const checkConnection = () => {
-          if (socket.connected) {
-            resolve();
-          } else {
-            setTimeout(checkConnection, 100);
-          }
-        };
-        checkConnection();
-      });
-    }
-
-    socket.emit('create_room', { username }, (response) => {
-      try {
-        if (response.success) {
-          // Store data in sessionStorage
-          sessionStorage.setItem('username', username);
-          sessionStorage.setItem('roomCode', response.roomCode);
-          sessionStorage.setItem('isOwner', 'true');
-          // Navigate to game page without reloading
-          window.location.replace('./game.html');
-        } else {
-          showToast(response.error || 'Failed to create room', 'error');
-          // Re-enable button on failure
-          createRoomBtn.disabled = false;
-          createRoomBtn.textContent = 'Create Room';
-        }
-      } catch (error) {
-        console.error('Room creation error:', error);
-        showToast('Failed to create room. Please try again.', 'error');
-        // Re-enable button on error
-        createRoomBtn.disabled = false;
-        createRoomBtn.textContent = 'Create Room';
-      }
+    busy = true;
+    continueBtn.disabled = true;
+    continueBtn.textContent = mode === "create" ? "Creating..." : "Joining...";
+    const result = await submitForm(socket, seats, {
+      mode,
+      username: usernameInput.value,
+      roomCode: roomCodeInput.value,
     });
+    if (result.ok) return window.location.replace("./game.html");
+    if (result.forgot) showRejoinList();
+    busy = false;
+    showToast(result.message, "error");
+    continueBtn.disabled = false;
+    continueBtn.textContent = "Continue";
+  }
+
+  function showRejoinList() {
+    const list = seats.remembered();
+    $("rejoinBox").hidden = list.length === 0;
+    $("rejoinList").replaceChildren(
+      ...list.map((seat) => {
+        const btn = document.createElement("button");
+        btn.className = "btn ghost rejoin-btn";
+        btn.dataset.room = seat.roomCode;
+        btn.textContent = rejoinLabel(seat);
+        btn.addEventListener("click", () => rejoin(seat, btn));
+        return btn;
+      }),
+    );
+  }
+
+  /** @param {SavedSeat} seat @param {HTMLButtonElement} btn */
+  async function rejoin(seat, btn) {
+    if (busy) return;
+    busy = true;
+    btn.disabled = true;
+    const result = await rejoinSeat(socket, seats, seat);
+    busy = false;
+    if (result.ok) return window.location.replace("./game.html");
+    btn.disabled = false;
+    if (result.forgot) showRejoinList();
+    showToast(result.message, "error");
+  }
+
+  showRejoinList();
+  choices.forEach((c) =>
+    c.addEventListener("click", () => setMode(/** @type {'create' | 'join'} */ (c.dataset.mode))),
+  );
+  usernameInput.addEventListener("input", validate);
+  roomCodeInput.addEventListener("input", () => {
+    roomCodeInput.value = roomCodeInput.value.toUpperCase();
+    validate();
+  });
+  continueBtn.addEventListener("click", navigate);
+
+  $("howToPlayBtn").addEventListener("click", () => howToPlayModal.classList.add("show"));
+  $("closeModal").addEventListener("click", () => howToPlayModal.classList.remove("show"));
+  howToPlayModal.addEventListener("click", (e) => {
+    if (e.target === howToPlayModal) howToPlayModal.classList.remove("show");
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (validate()) navigate();
+    }
+    if (e.key === "Escape") howToPlayModal.classList.remove("show");
   });
 
-  joinRoomBtn.addEventListener('click', async () => {
-    const username = usernameInput.value.trim();
-    const roomCode = roomCodeInput.value.trim();
-    
-    if (!username) {
-      showToast('Please enter a username', 'error');
-      return;
-    }
-    if (!roomCode) {
-      showToast('Please enter a room code', 'error');
-      return;
-    }
-
-    socket.emit('join_room', { username, roomCode }, (response) => {
-      try {
-        if (response.success) {
-          // Store data in sessionStorage
-          sessionStorage.setItem('username', username);
-          sessionStorage.setItem('roomCode', roomCode);
-          sessionStorage.setItem('isOwner', 'false');
-          // Navigate to game page without reloading
-          window.location.replace('./game.html');
-        } else {
-          showToast(response.error || 'Failed to join room', 'error');
-        }
-      } catch (error) {
-        console.error('Room join error:', error);
-        showToast('Failed to join room. Please try again.', 'error');
-      }
-    });
-  });
+  const shared = roomCodeFromUrl(window.location.search);
+  if (shared) {
+    setMode("join");
+    roomCodeInput.value = shared;
+    validate();
+  }
+  usernameInput.focus();
 });

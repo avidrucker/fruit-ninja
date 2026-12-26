@@ -224,6 +224,16 @@
       .btn.ghost:hover {
         background: rgba(255, 255, 255, 0.05);
       }
+      .rejoin-box {
+        margin-bottom: 18px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      .rejoin-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
 
       .help {
         display: flex;
@@ -441,6 +451,10 @@
       <div class="sub">MULTIPLAYER EDITION</div>
 
       <div class="card">
+        <div id="rejoinBox" class="rejoin-box" hidden>
+          <div style="font-weight: 800; margin-bottom: 8px">Your rooms</div>
+          <div id="rejoinList" class="rejoin-list"></div>
+        </div>
         <div style="font-weight: 800; margin-bottom: 12px">
           Choose an action
         </div>
@@ -482,8 +496,8 @@
               id="roomCodeInput"
               type="text"
               placeholder="ABC123"
-              minlength="4"
-              maxlength="8"
+              minlength="6"
+              maxlength="6"
               autocapitalize="characters"
             />
           </div>
@@ -547,197 +561,7 @@
     <!-- Dependencies -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.js"></script>
     <script type="module" src="./src/socket.js"></script>
-    <script type="module">
-      // Import the socket functionality
-      import { getSocket } from "./src/socket.js";
-
-      document.addEventListener("DOMContentLoaded", () => {
-        const socket = getSocket();
-
-        // UI Elements
-        const choices = document.querySelectorAll(".choice");
-        const usernameInput = document.getElementById("usernameInput");
-        const roomCodeInput = document.getElementById("roomCodeInput");
-        const roomField = document.getElementById("roomField");
-        const continueBtn = document.getElementById("continueBtn");
-        const errorMsg = document.getElementById("errorMsg");
-        const howToPlayBtn = document.getElementById("howToPlayBtn");
-        const howToPlayModal = document.getElementById("howToPlayModal");
-        const closeModal = document.getElementById("closeModal");
-        const toastContainer = document.getElementById("toastContainer");
-
-        let mode = null; // 'create' | 'join'
-
-        // Toast notification function
-        function showToast(message, type = "info") {
-          const toast = document.createElement("div");
-          toast.className = `toast ${type}`;
-          toast.textContent = message;
-          toastContainer.appendChild(toast);
-
-          requestAnimationFrame(() => {
-            toast.classList.add("show");
-          });
-
-          setTimeout(() => {
-            toast.classList.remove("show");
-            setTimeout(() => {
-              if (toast.parentNode) {
-                toast.parentNode.removeChild(toast);
-              }
-            }, 300);
-          }, 3000);
-        }
-
-        // Mode selection
-        function setMode(newMode) {
-          mode = newMode;
-          choices.forEach((c) =>
-            c.classList.toggle("active", c.dataset.mode === mode)
-          );
-          const joinSelected = mode === "join";
-          roomField.classList.toggle("show", joinSelected);
-          validate();
-          if (joinSelected) {
-            roomCodeInput?.focus();
-          }
-        }
-
-        // Form validation
-        function validate() {
-          errorMsg.classList.remove("show");
-          const nameOk = usernameInput.value.trim().length >= 2;
-          const modeOk = !!mode;
-          const roomOk =
-            mode !== "join" || roomCodeInput.value.trim().length >= 4;
-          continueBtn.disabled = !(nameOk && modeOk && roomOk);
-          return !continueBtn.disabled;
-        }
-
-        // Navigation logic
-        async function navigate() {
-          if (!validate()) {
-            errorMsg.textContent = "Please complete all required fields.";
-            errorMsg.classList.add("show");
-            return;
-          }
-
-          const username = usernameInput.value.trim();
-          const roomCode = roomCodeInput.value.trim().toUpperCase();
-
-          // Store username in session storage
-          sessionStorage.setItem("username", username);
-
-          continueBtn.disabled = true;
-          continueBtn.textContent =
-            mode === "create" ? "Creating..." : "Joining...";
-
-          try {
-            // Check socket connection
-            if (!socket.connected) {
-              console.log("Socket not connected, attempting to connect...");
-              socket.connect();
-              await new Promise((resolve) => {
-                const checkConnection = () => {
-                  if (socket.connected) {
-                    resolve();
-                  } else {
-                    setTimeout(checkConnection, 100);
-                  }
-                };
-                checkConnection();
-              });
-            }
-
-            if (mode === "create") {
-              socket.emit("create_room", { username }, (response) => {
-                if (response.success) {
-                  sessionStorage.setItem("roomCode", response.roomCode);
-                  sessionStorage.setItem("isOwner", "true");
-                  window.location.replace("./game.html");
-                } else {
-                  showToast(response.error || "Failed to create room", "error");
-                  continueBtn.disabled = false;
-                  continueBtn.textContent = "Continue";
-                }
-              });
-            } else {
-              socket.emit("join_room", { username, roomCode }, (response) => {
-                if (response.success) {
-                  sessionStorage.setItem("roomCode", roomCode);
-                  sessionStorage.setItem("isOwner", "false");
-                  window.location.replace("./game.html");
-                } else {
-                  showToast(response.error || "Failed to join room", "error");
-                  continueBtn.disabled = false;
-                  continueBtn.textContent = "Continue";
-                }
-              });
-            }
-          } catch (error) {
-            console.error("Connection error:", error);
-            showToast(
-              "Failed to connect to server. Please try again.",
-              "error"
-            );
-            continueBtn.disabled = false;
-            continueBtn.textContent = "Continue";
-          }
-        }
-
-        // Event listeners
-        choices.forEach((c) =>
-          c.addEventListener("click", () => setMode(c.dataset.mode))
-        );
-        usernameInput.addEventListener("input", validate);
-        roomCodeInput.addEventListener("input", validate);
-        continueBtn.addEventListener("click", navigate);
-
-        // Modal functionality
-        howToPlayBtn.addEventListener("click", () => {
-          howToPlayModal.classList.add("show");
-        });
-
-        closeModal.addEventListener("click", () => {
-          howToPlayModal.classList.remove("show");
-        });
-
-        howToPlayModal.addEventListener("click", (e) => {
-          if (e.target === howToPlayModal) {
-            howToPlayModal.classList.remove("show");
-          }
-        });
-
-        // Keyboard shortcuts
-        document.addEventListener("keydown", (e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            if (validate()) navigate();
-          }
-          if (e.key === "Escape") {
-            howToPlayModal.classList.remove("show");
-          }
-        });
-
-        // Auto-uppercase room codes
-        roomCodeInput.addEventListener("input", (e) => {
-          e.target.value = e.target.value.toUpperCase();
-        });
-
-        // Check for room code in URL to auto-fill join form
-        const urlParams = new URLSearchParams(window.location.search);
-        const roomCodeFromUrl = urlParams.get('roomCode');
-        if (roomCodeFromUrl) {
-          setMode('join');
-          roomCodeInput.value = roomCodeFromUrl.toUpperCase();
-          validate();
-          usernameInput.focus();
-        } else {
-          // Focus username input on load
-          usernameInput.focus();
-        }
-      });
-    </script>
+    <script type="module" src="./src/landing.js"></script>
 
     <!-- Footer -->
     <footer

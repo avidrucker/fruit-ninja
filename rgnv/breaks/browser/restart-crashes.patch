@@ -1,0 +1,21 @@
+claim: a room can play a second game on the same page
+arm: prove
+suite: browser
+break: renderer.stop() drops its resize method, so the next start throws
+kill: two players: create, join, refresh, step away and rejoin, play twice, leave, close
+expect-message: the field is 16:9
+note: the expected message was revised after the run showed the right failure (the second round's canvas stayed at 4:3, its resize having failed) with a Jest message that does not name the check; the check now throws a message naming itself
+
+diff --git a/frontend/src/renderer.js b/frontend/src/renderer.js
+index 827cc8d..d6a8d56 100644
+--- a/frontend/src/renderer.js
++++ b/frontend/src/renderer.js
+@@ -140,6 +140,8 @@ export default class FruitNinjaRenderer {
+     this.popups = [];
+     this.trail = [];
+     this.lastPoint = null;
++    // @ts-ignore
++    this.resize = null;
+   }
+ 
+   /** @param {boolean} on */

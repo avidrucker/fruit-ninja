@@ -1,0 +1,19 @@
+claim: the clock estimate never moves back when a stamp arrives late
+arm: prove
+suite: frontend-unit
+break: every stamp replaces the estimate
+kill: serverClock keeps the largest offset seen: later stamps that arrived slowly never pull it back
+
+diff --git a/frontend/src/lib/clock.js b/frontend/src/lib/clock.js
+index a24e4d7..fafefc4 100644
+--- a/frontend/src/lib/clock.js
++++ b/frontend/src/lib/clock.js
+@@ -11,7 +11,7 @@ export function serverClock() {
+     /** @param {number} serverNow @param {number} clientNow */
+     sample(serverNow, clientNow) {
+       const seen = serverNow - clientNow;
+-      if (offset === null || seen > offset) offset = seen;
++      offset = seen;
+     },
+     /** Server time now, by this client's clock. @param {number} clientNow */
+     now(clientNow) {

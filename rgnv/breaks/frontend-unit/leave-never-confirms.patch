@@ -1,0 +1,19 @@
+claim: leaving mid-round asks for confirmation
+arm: prove
+suite: frontend-unit
+break: Leave never asks
+kill: rounds the timer runs only while playing, and leaving then asks for confirmation
+
+diff --git a/frontend/src/lib/game-state.js b/frontend/src/lib/game-state.js
+index ed96421..706a6ce 100644
+--- a/frontend/src/lib/game-state.js
++++ b/frontend/src/lib/game-state.js
+@@ -118,7 +118,7 @@ export function view(s) {
+           ? { kind: "moved", html: SEAT_MOVED_HTML }
+           : null,
+     /** Leaving mid-round is final for that round, so it asks first. */
+-    confirmLeave: s.phase === "playing",
++    confirmLeave: false,
+   };
+ }
+ 

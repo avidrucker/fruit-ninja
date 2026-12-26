@@ -1,0 +1,19 @@
+claim: this tab shows owner controls only when the server says it is the owner
+arm: prove
+suite: frontend-unit
+break: amOwner is true if anyone in the roster is the owner
+kill: amOwner follows the server's roster, not what this tab believed earlier
+kill: owner controls follow the server's roster a non-owner has no Start or Close, and no restart on the game-over screen
+note: the second kill line names a test written after this break; it was added when the run showed the new test also depends on amOwner
+
+diff --git a/frontend/src/lib/views.js b/frontend/src/lib/views.js
+index 3d1ae7d..48f7991 100644
+--- a/frontend/src/lib/views.js
++++ b/frontend/src/lib/views.js
+@@ -68,5 +68,5 @@ export function gameOverHtml(leaderboard, myId, isOwner) {
+ 
+ /** @param {PlayerView[]} players @param {string} myId */
+ export function amOwner(players, myId) {
+-  return players.some((p) => p.id === myId && p.isOwner);
++  return players.some((p) => p.isOwner);
+ }

@@ -205,10 +205,6 @@
           <h2>Game Status</h2>
           <div id="gameStats"></div>
         </div>
-        <div class="card" id="endpointsCard" style="display: none">
-          <h2>Endpoints</h2>
-          <div id="endpointStats"></div>
-        </div>
       </div>
       <div class="card">
         <h2>Active Rooms</h2>
@@ -237,16 +233,18 @@
       >
     </footer>
 
-    <script>
+    <script type="module">
+      import { escapeHtml } from "./src/lib/escape.js";
+
       function formatStat(label, value) {
-        return `<div class="stat"><span>${label}</span><span>${value}</span></div>`;
+        return `<div class="stat"><span>${escapeHtml(label)}</span><span>${escapeHtml(value)}</span></div>`;
       }
 
-      function formatRoomCard(roomCode, roomData) {
+      function formatRoomCard(roomNumber, roomData) {
         return `
                 <div class="room-card">
                     <div class="room-header">
-                        <strong>Room: ${roomCode}</strong>
+                        <strong>Room ${roomNumber}</strong>
                         <span>${roomData.players.length} players</span>
                     </div>
                     <div class="stat">
@@ -262,10 +260,10 @@
                           .map(
                             (player) => `
                             <div class="stat">
-                                <span>${player.username} ${
+                                <span>${escapeHtml(player.username)} ${
                               player.isOwner ? "👑" : ""
                             }</span>
-                                <span>Score: ${player.score}</span>
+                                <span>Score: ${escapeHtml(player.score)}</span>
                             </div>
                         `
                           )
@@ -284,7 +282,7 @@
       async function fetchHealth() {
         try {
           const response = await fetch(
-            "https://socket.fruitninja.mberrishdev.me/health"
+            "http://localhost:3000/health"
           );
           const data = await response.json();
 
@@ -318,30 +316,22 @@
                       "Active Games",
                       data.game.gameRooms.activeGames
                     )}
-                    ${formatStat("Game Status", data.game.gameStatus)}
                     ${formatStat(
                       "Last Update",
                       new Date(data.game.lastUpdate).toLocaleString()
                     )}
                 `;
 
-          // Endpoints
-          document.getElementById("endpointStats").innerHTML = `
-                    ${formatStat("WebSocket", data.endpoints.websocket)}
-                    ${formatStat("API", data.endpoints.api)}
-                    ${formatStat("Health", data.endpoints.health)}
-                `;
-
           // Room Stats
-          const roomsHtml = Object.entries(data.game.gameRooms.rooms)
-            .map(([roomCode, roomData]) => formatRoomCard(roomCode, roomData))
+          const roomsHtml = data.game.gameRooms.rooms
+            .map((roomData, i) => formatRoomCard(i + 1, roomData))
             .join("");
 
           document.getElementById("roomStats").innerHTML =
             roomsHtml || '<div class="stat">No active rooms</div>';
 
           // Highlight updated cards
-          ["systemCard", "memoryCard", "gameCard", "endpointsCard"].forEach(
+          ["systemCard", "memoryCard", "gameCard"].forEach(
             highlightCard
           );
         } catch (error) {
@@ -355,6 +345,9 @@
                 `;
         }
       }
+
+      // The Refresh button's onclick needs it global; module scripts are scoped.
+      window.fetchHealth = fetchHealth;
 
       // Initial fetch
       fetchHealth();

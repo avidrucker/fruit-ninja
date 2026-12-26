@@ -1,0 +1,20 @@
+claim: every player sees a fruit split when someone cuts it
+arm: prove
+suite: browser
+break: the page ignores other players' cuts
+kill: two players: create, join, refresh, step away and rejoin, play twice, leave, close
+expect-message: alice sees the fruit split
+
+diff --git a/frontend/src/renderer.js b/frontend/src/renderer.js
+index 827cc8d..39ee766 100644
+--- a/frontend/src/renderer.js
++++ b/frontend/src/renderer.js
+@@ -78,7 +78,7 @@ export default class FruitNinjaRenderer {
+     socket.on("fruits:sliced", ({ ids, from, to }) => {
+       for (const id of ids) {
+         if (this.cutHere.delete(id)) continue; // already split here, the moment it was cut
+-        this.cut(id, cutAngle(from, to));
++        void from, void to;
+       }
+     });
+   }

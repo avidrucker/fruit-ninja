@@ -1,0 +1,23 @@
+claim: Leave gives the seat up at once
+arm: prove
+suite: backend-unit
+break: leaveRoom behaves like a disconnect (held mid-game, 5 s grace in the lobby)
+kill: RoomService leaving Leave removes the player at once and hands ownership on
+kill: RoomService leaving Leave by the last player deletes the room and stops its loop
+kill: GameGateway leave_room gives up the seat at once and leaves the socket.io room
+kill: RoomService leaving ownership stays with an away owner when someone else leaves
+note: note: kill lines marked (later test) name tests written after this break was first predicted; they were added by reading those tests, before this version was run (ownership stays with an away owner when someone else leaves)
+
+diff --git a/backend/src/game/room/room.service.ts b/backend/src/game/room/room.service.ts
+index 691d01f..b62aab6 100644
+--- a/backend/src/game/room/room.service.ts
++++ b/backend/src/game/room/room.service.ts
+@@ -148,7 +148,7 @@ export class RoomService implements OnModuleDestroy {
+   leaveRoom(socketId: string): Result<{ roomCode: string }> {
+     const seat = this.seats.get(socketId);
+     if (!seat || !this.rooms.has(seat.roomCode)) return NOT_IN_ROOM;
+-    this.removePlayer(seat.roomCode, seat.playerId);
++    this.disconnect(socketId);
+     return { ok: true, value: { roomCode: seat.roomCode } };
+   }
+ 

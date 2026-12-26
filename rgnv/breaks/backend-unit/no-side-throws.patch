@@ -1,0 +1,19 @@
+claim: fruit are also lobbed in from the left and right edges
+arm: prove
+suite: backend-unit
+break: no fruit come from the sides
+kill: launchFruit: lobbed from the bottom and the sides throws about one in eight from each side
+
+diff --git a/backend/src/game/fruit-physics.ts b/backend/src/game/fruit-physics.ts
+index 4f7f537..b17c91c 100644
+--- a/backend/src/game/fruit-physics.ts
++++ b/backend/src/game/fruit-physics.ts
+@@ -33,7 +33,7 @@ export const FRUIT_TYPES: readonly FruitConfig[] = [
+ /** Each fruit is its type's size ± this fraction. */
+ export const SIZE_JITTER = 0.05;
+ /** Share of fruit thrown in from each side; the rest come up from the bottom. */
+-export const SIDE_SHARE = 0.125;
++export const SIDE_SHARE = 0;
+ 
+ const between = (rng: Rng, lo: number, hi: number) => lo + rng() * (hi - lo);
+ 

@@ -1,0 +1,32 @@
+claim: the room tests do not depend on private names
+arm: neutral
+suite: backend-unit
+break: rename the private method startGrace to beginGrace (no behaviour change)
+
+diff --git a/backend/src/game/room/room.service.ts b/backend/src/game/room/room.service.ts
+index eea1701..cb4ffca 100644
+--- a/backend/src/game/room/room.service.ts
++++ b/backend/src/game/room/room.service.ts
+@@ -140,7 +140,7 @@ export class RoomService implements OnModuleDestroy {
+     const player = room?.players.get(seat.playerId);
+     if (!room || !player || player.socketId !== socketId) return;
+     player.socketId = null;
+-    if (!room.isGameStarted) this.startGrace(room.code, player);
++    if (!room.isGameStarted) this.beginGrace(room.code, player);
+   }
+ 
+   /** The player chose to leave: gone at once, wherever the room is. */
+@@ -247,11 +247,11 @@ export class RoomService implements OnModuleDestroy {
+     this.fruitWorker.stopGameForRoom(roomCode);
+     this.events.next({ type: 'ended', roomCode, leaderboard: this.leaderboard(room) });
+     // Seats held for players who were away during the game now get the usual grace period.
+-    for (const p of room.players.values()) if (p.socketId === null) this.startGrace(roomCode, p);
++    for (const p of room.players.values()) if (p.socketId === null) this.beginGrace(roomCode, p);
+     this.armIdleTimer(room);
+   }
+ 
+-  private startGrace(roomCode: string, player: Player): void {
++  private beginGrace(roomCode: string, player: Player): void {
+     clearTimeout(player.graceTimer);
+     player.graceTimer = setTimeout(
+       () => this.removePlayer(roomCode, player.id),

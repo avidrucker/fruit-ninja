@@ -1,0 +1,19 @@
+claim: a player back mid-round is sent the fruit already in the air
+arm: prove
+suite: backend-unit
+break: the join handler sends no fruit
+kill: GameGateway a player who comes back mid-round is sent the fruit already in the air
+
+diff --git a/backend/src/gateway/game/game.gateway.ts b/backend/src/gateway/game/game.gateway.ts
+index 8553fb6..252f555 100644
+--- a/backend/src/gateway/game/game.gateway.ts
++++ b/backend/src/gateway/game/game.gateway.ts
+@@ -117,7 +117,7 @@ export class GameGateway implements OnGatewayDisconnect, OnModuleInit, OnModuleD
+     if (isNewPlayer)
+       client.to(seat.roomCode).emit('players:update', { players: seat.players });
+     // Back mid-round: show the fruit already in the air.
+-    if (seat.isGameStarted)
++    if (seat.isGameStarted && false)
+       client.emit('fruits:launch', {
+         fruits: this.fruitWorker.fruitsInFlight(seat.roomCode),
+         serverNow: this.fruitWorker.now(),

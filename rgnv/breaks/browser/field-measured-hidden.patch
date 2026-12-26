@@ -1,0 +1,34 @@
+claim: the field fills most of the window
+arm: prove
+suite: browser
+break: effects (starting the renderer) run before the game area is shown
+kill: two players: create, join, refresh, step away and rejoin, play twice, leave, close
+expect-message: the field fills most of the window
+note: the expected message was revised after the run showed the right failure (a 16px canvas, expected over 720) with a Jest message that does not quote the call line; the check now throws a message naming itself
+
+diff --git a/frontend/src/game.js b/frontend/src/game.js
+index 720be1e..3fa460c 100644
+--- a/frontend/src/game.js
++++ b/frontend/src/game.js
+@@ -47,8 +47,8 @@ document.addEventListener("DOMContentLoaded", () => {
+     state = reduce(state, event);
+     // Draw first: effects such as starting the renderer measure the page, so the game area must
+     // already be showing (started into a hidden area, the field was 16×9 pixels).
+-    draw();
+     for (const fx of effects(prev, state)) apply(fx);
++    draw();
+   }
+ 
+   /** @param {Effect} fx */
+diff --git a/frontend/src/renderer.js b/frontend/src/renderer.js
+index 827cc8d..79e058c 100644
+--- a/frontend/src/renderer.js
++++ b/frontend/src/renderer.js
+@@ -117,7 +117,6 @@ export default class FruitNinjaRenderer {
+     window.addEventListener("resize", this.onResize);
+     // Also re-fit whenever the container itself changes size (it may still be laying out).
+     this.resizeObserver = new ResizeObserver(this.onResize);
+-    this.resizeObserver.observe(this.container);
+     app.ticker.add(this.onTick);
+     this.resize();
+   }

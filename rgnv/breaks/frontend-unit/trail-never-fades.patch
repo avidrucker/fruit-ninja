@@ -1,0 +1,19 @@
+claim: the blade trail tapers and fades with age
+arm: prove
+suite: frontend-unit
+break: every segment is full width and opaque
+kill: trailSegments tapers: the newest segment is widest and most opaque
+
+diff --git a/frontend/src/lib/juice.js b/frontend/src/lib/juice.js
+index 93a0019..128ce67 100644
+--- a/frontend/src/lib/juice.js
++++ b/frontend/src/lib/juice.js
+@@ -88,7 +88,7 @@ export function trailSegments(points, now, maxWidth = 1.6) {
+   const segments = [];
+   for (let i = 1; i < fresh.length; i++) {
+     const age = (now - fresh[i].t) / TRAIL_MS; // 0 newest … 1 oldest
+-    segments.push({ from: fresh[i - 1], to: fresh[i], width: maxWidth * (1 - age), alpha: 1 - age });
++    segments.push({ from: fresh[i - 1], to: fresh[i], width: maxWidth, alpha: 1 + 0 * age });
+   }
+   return segments;
+ }
