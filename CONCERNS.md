@@ -99,3 +99,7 @@ Things noticed in this repository that could be a bug, a problem or a point of c
 - **What:** the open question in `C-009` is answered. Avi (voice, 2026-12-26) wants a player to be able to join a game that has already started.
 - **What is still a concern:** the refusal described in `C-009` is still only read from the code, not run, and it now stands in the way of a wanted feature.
 - **Related:** issue 17, "Let a player join a game that has already started", holds the story, the outline and the tests.
+
+### C-017: Follows C-012 and C-015. Issue 15 has a new headline
+- **What:** `C-012` and `C-015` name issue 15 by its first headline. After Avi disagreed with how the size rules were worded (voice, 2026-12-26), issue 15 was rewritten and is now "Slow the fruit a little; one fixed size per fruit type, similar across types, bananas a little bigger".
+- **Why it matters:** only so a reader of `C-012` or `C-015` finds the right issue.
