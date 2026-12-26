@@ -247,6 +247,10 @@ must touch, and the measured width and height of what the emoji covers. Run it a
 see the change. The emoji are drawn in the font of the browser the script runs in; other devices draw them
 differently.
 
+`node tools/fruit-sizes.mjs --proposal tools/hitbox-proposal.json` draws other hit shapes in green over the same
+picture, to look at before building them: an oval around a fruit's drawing, or today's circle moved onto the
+fruit's body. It writes `fruit-sizes-proposal.png`. Nothing in the game reads the proposal file.
+
 ### How the frontend is laid out
 
 The pages (`landing.js`, `game.js`, `renderer.js`) only read and write the DOM. Every decision lives in

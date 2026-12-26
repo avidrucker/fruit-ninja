@@ -8,6 +8,9 @@
 //   fruit-sizes.png    the picture: every fruit, the circle a swipe must touch, and its sizes
 //   fruit-sizes.json   the same numbers, for comparing one run with the next
 //
+// With --proposal FILE it also draws other hit shapes in green, to look at before building them, and writes
+// fruit-sizes-proposal.png and fruit-sizes-proposal.json instead. See tools/hitbox-proposal.json.
+//
 // The fruit are drawn by the game's own renderer (src/renderer.js), on a 1280 x 720 playfield, so 1 field
 // unit is 8 pixels. Each fruit is drawn at its type's own radius, without the game's random size change.
 // "Drawn" sizes are measured from the picture: the box around the pixels the emoji actually covers.
@@ -70,6 +73,8 @@ html,body{margin:0;background:#101426;font-family:Arial,sans-serif}
 .ring{position:absolute;border:2px dashed rgba(255,255,255,.75);border-radius:50%;box-sizing:border-box}
 .label{position:absolute;color:#fff;font-size:15px;line-height:1.35;text-align:center;width:250px;text-shadow:0 1px 3px #000,0 0 6px #000}
 .label b{font-size:18px}
+.proposed{border:3px solid #4dff88}
+.proposedLabel{color:#4dff88;font-size:14px}
 #edge{position:absolute;outline:2px solid rgba(255,255,255,.5)}
 #legend{position:absolute;color:#fff;font-size:15px;text-shadow:0 1px 3px #000}
 </style></head><body><div id="gameContainer"></div>
@@ -151,19 +156,40 @@ const drawn = await page.evaluate(
     return fruits.map((f) => {
       const reach = Math.ceil(f.r * 1.6);
       let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+      const rowSpans = []; // for each row of pixels the emoji touches: its leftmost and rightmost pixel
       for (let y = Math.max(0, Math.floor(f.y - reach)); y < Math.min(a.height, f.y + reach); y++) {
+        let rowLeft = Infinity, rowRight = -Infinity;
         for (let x = Math.max(0, Math.floor(f.x - reach)); x < Math.min(a.width, f.x + reach); x++) {
           const i = (y * a.width + x) * 4;
           const change = Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]);
           if (change > 40) {
-            left = Math.min(left, x);
-            right = Math.max(right, x);
-            top = Math.min(top, y);
-            bottom = Math.max(bottom, y);
+            rowLeft = Math.min(rowLeft, x);
+            rowRight = Math.max(rowRight, x);
           }
         }
+        if (rowRight >= rowLeft) {
+          rowSpans.push({ y, left: rowLeft, right: rowRight });
+          left = Math.min(left, rowLeft);
+          right = Math.max(right, rowRight);
+          top = Math.min(top, y);
+          bottom = Math.max(bottom, y);
+        }
       }
-      return { id: f.id, width: right - left + 1, height: bottom - top + 1 };
+      // The body: the rows at least 60% as wide as the widest row. This leaves out a stem or a leaf on top.
+      const widest = Math.max(...rowSpans.map((r) => r.right - r.left + 1));
+      const body = rowSpans.filter((r) => r.right - r.left + 1 >= 0.6 * widest);
+      const bodyLeft = Math.min(...body.map((r) => r.left));
+      const bodyRight = Math.max(...body.map((r) => r.right));
+      return {
+        id: f.id,
+        width: right - left + 1,
+        height: bottom - top + 1,
+        centreX: (left + right + 1) / 2,
+        centreY: (top + bottom + 1) / 2,
+        bodyCentreX: (bodyLeft + bodyRight + 1) / 2,
+        bodyCentreY: (body[0].y + body[body.length - 1].y + 1) / 2,
+        bodyHeight: body[body.length - 1].y - body[0].y + 1,
+      };
     });
   },
   { empty: emptyField.toString("base64"), full: withFruit.toString("base64"), fruits: view.fruits },
@@ -185,14 +211,50 @@ const results = posed.map((fruit) => {
     drawnHeightPx: size.height,
     drawnWidthPercentOfFieldHeight: percent(size.width),
     drawnHeightPercentOfFieldHeight: percent(size.height),
+    // How far the middle of the drawn emoji is from the middle of the hit circle: right and down are positive.
+    drawnCentreOffsetPx: { x: Math.round((size.centreX - seen.x) * 10) / 10, y: Math.round((size.centreY - seen.y) * 10) / 10 },
+    // The same for the emoji's body: its rows at least 60% as wide as its widest row, so without a stem or leaf.
+    bodyCentreOffsetPx: { x: Math.round((size.bodyCentreX - seen.x) * 10) / 10, y: Math.round((size.bodyCentreY - seen.y) * 10) / 10 },
+    bodyHeightPx: size.bodyHeight,
     x: seen.x,
     y: seen.y,
+    drawnCentre: { x: size.centreX, y: size.centreY },
+    bodyCentre: { x: size.bodyCentreX, y: size.bodyCentreY },
   };
 });
 
+// Optional: other hit shapes to look at, drawn in green over the same picture. Nothing in the game changes.
+//   node tools/fruit-sizes.mjs --proposal tools/hitbox-proposal.json
+// The file names fruit types and, for each, one of:
+//   { "shape": "oval-around-drawing" }     an oval as wide and as tall as the drawn emoji, centred on it
+//   { "shape": "circle-on-drawing" }       today's circle, moved so its centre is the drawn emoji's centre
+//   { "shape": "circle-on-body" }          today's circle, moved so its centre is the centre of the emoji's body
+//                                          (the body is the emoji without a stem or leaf; see the measuring step)
+const proposalFile = process.argv.includes("--proposal") ? process.argv[process.argv.indexOf("--proposal") + 1] : null;
+const proposal = proposalFile ? JSON.parse(readFileSync(proposalFile, "utf8")) : null;
+const proposed = [];
+if (proposal) {
+  for (const [name, wish] of Object.entries(proposal.fruit)) {
+    const f = results.find((r) => r.name === name);
+    if (!f) {
+      problems.push(`The proposal names "${name}", which is not a fruit type`);
+      continue;
+    }
+    if (wish.shape === "oval-around-drawing") {
+      proposed.push({ name, shape: wish.shape, centre: f.drawnCentre, widthPx: f.drawnWidthPx, heightPx: f.drawnHeightPx, movedPx: f.drawnCentreOffsetPx });
+    } else if (wish.shape === "circle-on-drawing") {
+      proposed.push({ name, shape: wish.shape, centre: f.drawnCentre, widthPx: f.hitCirclePx, heightPx: f.hitCirclePx, movedPx: f.drawnCentreOffsetPx });
+    } else if (wish.shape === "circle-on-body") {
+      proposed.push({ name, shape: wish.shape, centre: f.bodyCentre, widthPx: f.hitCirclePx, heightPx: f.hitCirclePx, movedPx: f.bodyCentreOffsetPx });
+    } else {
+      problems.push(`The proposal for "${name}" has an unknown shape "${wish.shape}"`);
+    }
+  }
+}
+
 // Put the numbers on the picture.
 await page.evaluate(
-  ({ results, fieldW, fieldH, world, ppu }) => {
+  ({ results, fieldW, fieldH, world, ppu, proposed }) => {
     const add = (className, style, html = "") => {
       const div = document.createElement("div");
       div.className = className;
@@ -206,41 +268,51 @@ await page.evaluate(
       add(
         "label",
         { left: `${f.x - 125}px`, top: `${f.y + Math.max(f.radiusPx, f.drawnHeightPx / 2) + 8}px` },
-        `<b>${f.name}</b><br>radius ${f.radiusUnits} units = ${f.radiusPx} px<br>hit circle ${f.hitCirclePx} px across (${f.hitCirclePercentOfFieldHeight}% of field height)<br>drawn ${f.drawnWidthPx} × ${f.drawnHeightPx} px (${f.drawnWidthPercentOfFieldHeight}% × ${f.drawnHeightPercentOfFieldHeight}%)`,
+        `<b>${f.name}</b><br>radius ${f.radiusUnits} units = ${f.radiusPx} px<br>hit circle ${f.hitCirclePx} px across (${f.hitCirclePercentOfFieldHeight}% of field height)<br>drawn ${f.drawnWidthPx} × ${f.drawnHeightPx} px (${f.drawnWidthPercentOfFieldHeight}% × ${f.drawnHeightPercentOfFieldHeight}%)` +
+          proposed
+            .filter((p) => p.name === f.name)
+            .map((p) => `<br><span class="proposedLabel">proposed: ${p.shape === "oval-around-drawing" ? `oval ${p.widthPx} × ${p.heightPx} px around the drawing` : `same circle, moved ${p.movedPx.x} px right, ${p.movedPx.y} px down`}</span>`)
+            .join(""),
       );
+    }
+    for (const p of proposed) {
+      add("ring proposed", { left: `${p.centre.x - p.widthPx / 2}px`, top: `${p.centre.y - p.heightPx / 2}px`, width: `${p.widthPx}px`, height: `${p.heightPx}px` });
     }
     add("", { left: "0", top: "0", width: `${fieldW}px`, height: `${fieldH}px` }).id = "edge";
     const legend = add(
       "",
       { left: "10px", top: `${fieldH - 28}px` },
-      `Playfield ${fieldW} × ${fieldH} px = ${world.width} × ${world.height} field units, ${ppu} px per unit. Dashed ring: the circle a swipe must touch. Drawn: the pixels the emoji covers, measured.`,
+      `Playfield ${fieldW} × ${fieldH} px = ${world.width} × ${world.height} units, ${ppu} px per unit. Dashed ring: the circle a swipe must touch. Drawn: the emoji's pixels, measured.` +
+        (proposed.length ? " Green: proposed, not in the game." : ""),
     );
     legend.id = "legend";
   },
-  { results, fieldW, fieldH, world: WORLD, ppu: PIXELS_PER_UNIT },
+  { results, fieldW, fieldH, world: WORLD, ppu: PIXELS_PER_UNIT, proposed },
 );
 await page.waitForTimeout(200);
 mkdirSync(outDir, { recursive: true });
-await page.screenshot({ path: join(outDir, "fruit-sizes.png"), clip: { x: 0, y: 0, width: fieldW + 2, height: fieldH + 2 } });
+const pictureName = proposal ? "fruit-sizes-proposal.png" : "fruit-sizes.png";
+await page.screenshot({ path: join(outDir, pictureName), clip: { x: 0, y: 0, width: fieldW + 2, height: fieldH + 2 } });
 await browser.close();
 
 const report = {
   playfieldPx: { width: fieldW, height: fieldH },
   pixelsPerUnit: PIXELS_PER_UNIT,
-  fruit: results.map(({ x: _x, y: _y, ...rest }) => rest),
+  fruit: results.map(({ x: _x, y: _y, drawnCentre: _c, bodyCentre: _b, ...rest }) => rest),
 };
-writeFileSync(join(outDir, "fruit-sizes.json"), `${JSON.stringify(report, null, 2)}\n`);
+if (proposal) writeFileSync(join(outDir, "fruit-sizes-proposal.json"), `${JSON.stringify({ ...report, proposed: proposed.map(({ centre: _c, ...rest }) => rest) }, null, 2)}\n`);
+else writeFileSync(join(outDir, "fruit-sizes.json"), `${JSON.stringify(report, null, 2)}\n`);
 
 console.log(`Playfield ${fieldW} x ${fieldH} px, ${PIXELS_PER_UNIT} px per field unit\n`);
 console.table(
   Object.fromEntries(
     report.fruit.map((f) => [
       f.name,
-      { "radius (units)": f.radiusUnits, "radius (px)": f.radiusPx, "hit circle (px)": f.hitCirclePx, "drawn w x h (px)": `${f.drawnWidthPx} x ${f.drawnHeightPx}`, "drawn height (% of field)": f.drawnHeightPercentOfFieldHeight },
+      { "radius (units)": f.radiusUnits, "radius (px)": f.radiusPx, "hit circle (px)": f.hitCirclePx, "drawn w x h (px)": `${f.drawnWidthPx} x ${f.drawnHeightPx}`, "body's centre vs circle's (px right, down)": `${f.bodyCentreOffsetPx.x}, ${f.bodyCentreOffsetPx.y}` },
     ]),
   ),
 );
-console.log(`\nWrote ${join(outDir, "fruit-sizes.png")} and fruit-sizes.json`);
+console.log(`\nWrote ${join(outDir, pictureName)} and ${proposal ? "fruit-sizes-proposal.json" : "fruit-sizes.json"}`);
 if (problems.length) {
   console.error(`\nProblems:\n${problems.join("\n")}`);
   process.exit(1);

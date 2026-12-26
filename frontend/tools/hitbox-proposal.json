@@ -1,0 +1,8 @@
+{
+  "about": "Hit shapes to look at, drawn in green by: node tools/fruit-sizes.mjs --proposal tools/hitbox-proposal.json. Nothing in the game reads this file.",
+  "fruit": {
+    "Pineapple": { "shape": "oval-around-drawing" },
+    "Apple": { "shape": "circle-on-body" },
+    "Orange": { "shape": "circle-on-body" }
+  }
+}
