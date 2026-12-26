@@ -248,3 +248,15 @@ Things noticed in this repository that could be a bug, a problem or a point of c
 - **Decision:** the game supports Google Chrome on Linux and Google Chrome on an Android phone. iPhones and iPads are ignored for now (Avi, voice, 2026-12-26). It is stated in `README.md`, "Supported browsers: Chrome on Linux and Chrome on Android". This answers C-043's open question.
 - **What is still a concern:** nothing tests Chrome on Android. The browser test runs in Chrome on Linux only, so "supported on Android" is a statement of intent, not a tested fact.
 - **What would settle it:** someone playing a round in Chrome on an Android phone and reporting what they see; or a test that runs there.
+
+### C-045: Follows C-031. The random size change is removed: every fruit of a type is exactly its type's size
+- **What:** `SIZE_JITTER` is gone from `backend/src/game/fruit-physics.ts`; `launchFruit` gives each fruit its type's radius unchanged. C-031's concern, that sizes vary by 5% within a type against Avi's decision, no longer holds on this branch.
+- **How it is known:** the requirement test "REQ issue 15: every fruit of one type has exactly the same radius, with no random change" failed before the change (510 different radii for one type in 5000 seeded launches) and passes after it. The break patch `rgnv/breaks/backend-unit/sizes-vary-within-a-type.patch` puts a 5% random change back; exactly the two tests it names fail.
+- **Still open under issue 15:** which size each type has. Those are Avi's to decide from the real game's screenshots.
+
+### C-046: One break patch fails two more tests than it predicts; it did so before this change too
+- **What:** `node rgnv/run.mjs --suite backend-unit --runs 1` ends "NOT RGNV". The patch `slice-refuses-everything.patch` (claim: "the server scores only fruit the swipe really passed over", control arm) makes two tests fail that its header does not name: "wasCut ... accepts a swipe within the tolerance of a fruit that does not move, and refuses one just past it" and "wasCut ... looks back the whole window, up to and including SLICE_WINDOW_MS". The other 22 patches are killed exactly as predicted.
+- **How it is known:** Observed, 2026-12-26, on `integration` at commit `ab9775e` and on this branch; the same result on both, so issue 15's change did not cause it.
+- **Not known:** since when. The patch's header may never have been updated when those two tests were added.
+- **Why it matters:** the RGNV run is the project's proof that tests fail for the reason they claim; a run that always ends "NOT RGNV" hides a new mismatch.
+- **What would settle it:** adding the two tests to that patch's `kill:` lines, if they are right to fail under that break, which someone should confirm by reading them.
