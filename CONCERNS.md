@@ -197,3 +197,9 @@ Things noticed in this repository that could be a bug, a problem or a point of c
 - **How it is known:** stated by Claude, who wrote the tests, 2026-12-26.
 - **Why it matters:** these tests decide when issue 15 counts as done.
 - **What would settle it:** Avi confirming or changing the two numbers.
+
+### C-035: Follows C-034. The two placeholder size tests are removed; the sizes to match are not known
+- **What:** Avi rejected testing "similar" and "a little bigger" (voice, 2026-12-26). He wants one specific size for every fruit type, matching Fruit Ninja's fruit sizes relative to its screen. The two tests with Claude's 1.25 limits are deleted, and one requirement replaces them, listed as undefined.
+- **What is still a concern:** no source found so far gives Fruit Ninja's fruit sizes as numbers. One fan wiki (NamuWiki, read 2026-12-26) gives only comparisons in words: the watermelon is large; mango and pineapple are slightly smaller than a watermelon; strawberry and kiwi are about the size of an apple.
+- **What would settle it:** measuring each fruit's width and height in screenshots of the real game, as a share of the screen's height.
+- **Related:** issue 15, "Slow the fruit a little; one fixed size per fruit type, similar across types, bananas a little bigger".

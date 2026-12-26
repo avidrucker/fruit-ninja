@@ -5,6 +5,7 @@
  *   met(...)          the requirement holds today; an ordinary test.
  *   gap(...)          the requirement does not hold yet. The test states the wanted behavior and is expected to
  *                     fail; Jest reports an error on the day it starts passing, so the marker gets removed.
+ *   it.todo(...)      the requirement is not defined well enough to test; the name says what is missing.
  * `node requirements/report.mjs` prints every requirement with its state.
  */
 import { FRUIT_TYPES, launchFruit, Rng } from './game/fruit-physics';
@@ -31,9 +32,6 @@ function manyFruit() {
   return Array.from({ length: 5000 }, () => launchFruit(rng, () => `f${n++}`, 0));
 }
 
-const typeRadius = (name: string) => FRUIT_TYPES.find((t) => t.name === name)?.radius;
-const others = FRUIT_TYPES.filter((t) => t.name !== 'Banana');
-
 describe('Requirements: fruit', () => {
   it('control: the 5000 launched fruit include every fruit type, many times each', () => {
     const counts = new Map<string, number>();
@@ -50,19 +48,12 @@ describe('Requirements: fruit', () => {
     }
   });
 
-  // "Similar" has no agreed number yet. 1.25 is a placeholder chosen by Claude; Avi to confirm or change.
-  gap('issue 15: fruit types are similar in size: banana aside, the largest is at most 1.25 times the smallest', () => {
-    const sizes = others.map((t) => t.radius);
-    expect(Math.max(...sizes) / Math.min(...sizes)).toBeLessThanOrEqual(1.25);
-  });
-
-  // "A little bigger" has no agreed number yet. "At most a quarter bigger" is a placeholder chosen by Claude.
-  gap('issue 15: a banana is bigger than every other fruit type, by at most a quarter', () => {
-    const banana = typeRadius('Banana')!;
-    const largestOther = Math.max(...others.map((t) => t.radius));
-    expect(banana).toBeGreaterThan(largestOther);
-    expect(banana).toBeLessThanOrEqual(largestOther * 1.25);
-  });
+  // Avi's decision (voice, 2026-12-26): no test for "similar" or "a little bigger". Every fruit type gets one
+  // specific size, chosen to match Fruit Ninja's own fruit sizes relative to its screen. Those sizes have not
+  // been measured yet, so there is nothing to test against.
+  it.todo(
+    'REQ issue 15: every fruit type has its one agreed size, matching Fruit Ninja\'s relative sizes [UNDEFINED: the sizes are not measured yet: no source found gives Fruit Ninja\'s fruit sizes as numbers]',
+  );
 
   gap('issue 18: the game has the 13 agreed fruit types', () => {
     const agreed = [
