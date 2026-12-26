@@ -138,3 +138,21 @@ Things noticed in this repository that could be a bug, a problem or a point of c
 - **How it is known:** Read, commit `c964568`; the console lines appear in every test run that builds it.
 - **Why it matters:** if later objects share the first one's rooms, tests that each build their own `RoomService` can affect one another, which would make real-socket tests (issue 25, step 3) unreliable. Whether they do share has not been checked.
 - **What would settle it:** a test that builds two `RoomService` objects and checks whether a room made in one is visible in the other.
+
+### C-024: Follows C-002. The refused early start is reproduced over real sockets
+- **What:** a socket creates a room and disconnects; a second socket joins the room and sends `start_game` at once. The server answers `{ success: false, error: "Only room owner can start the game" }`.
+- **How it is known:** Observed, 2026-12-26, commit `74988e2`, in `backend/test/game.sockets.e2e-spec.ts`. The test states the wanted behavior and is marked as expected to fail, so it reports an error on the day the problem is fixed.
+
+### C-025: Follows C-003. Fruit from another room reach a room's players over real sockets
+- **What:** with two rooms running and five fruit spawned only in the second, the matrix sent to the first room's player over 300 ms held 164 cell entries naming fruit that were not in that room's own fruit list.
+- **How it is known:** Observed, 2026-12-26, commit `74988e2`, in `backend/test/game.sockets.e2e-spec.ts`, as a test marked as expected to fail.
+- **Still not known:** what the browser draws for those cells.
+
+### C-026: Follows C-023. Every `RoomService` object shares the first one's rooms
+- **What:** when a `RoomService` already exists, the constructor sets `this.rooms = RoomService.instance.rooms`. So all objects built in one process share one set of rooms.
+- **How it is known:** Read, commit `74988e2` (`backend/src/game/room/room.service.ts`, the constructor). Not run as a test.
+- **Why it matters:** test files that each build an app in the same process would share rooms. The socket tests avoid this by giving every test its own new room and ending its game afterwards.
+
+### C-027: Follows C-020. A standing test now checks that every player receives the same halves
+- **What:** `backend/test/game.sockets.e2e-spec.ts` connects three real sockets to one room and checks that the first 20 updates containing halves are identical for all three, with a control that a player in another room receives none.
+- **How it is known:** Observed, 2026-12-26: the test passes on commit `74988e2` and fails when halves are left out of what is sent, and its control fails when updates are sent to every room.
