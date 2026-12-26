@@ -56,27 +56,3 @@ jobs:
       # runner's own Chrome.
       - name: Two-player browser test
         run: cd frontend && HEADLESS_SHELL="$(command -v google-chrome)" pnpm run test:e2e
-
-  # Only on the branch that studies swipe misses: plays the browser test several times on this runner and
-  # prints what happened to every swipe. The numbers are in this job's log.
-  swipe-misses:
-    name: swipe misses (measuring)
-    if: startsWith(github.ref_name, 'issue-35')
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install pnpm
-        run: npm install --global pnpm@10.28.0
-      - name: Install dependencies
-        run: |
-          (cd backend && pnpm install --frozen-lockfile --ignore-scripts)
-          (cd frontend && pnpm install --frozen-lockfile --ignore-scripts)
-      - name: Build the backend
-        run: cd backend && ./node_modules/.bin/nest build
-      - name: Play the browser test several times and record every swipe
-        run: |
-          cd frontend
-          HEADLESS_SHELL="$(command -v google-chrome)" node tools/swipe-misses.mjs --runs 4 --sizes 128
-          echo "--- every swipe ---"
-          node -e 'const d=require("./tools/out/swipe-misses.json");for(const p of d.plays)for(const s of p.swipes)console.log(p.style,p.run,JSON.stringify(s))'
