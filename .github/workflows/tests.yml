@@ -1,7 +1,8 @@
 name: tests
 
 # Runs every automated check of the repository on every push to any branch and on every pull request.
-# "checks" is ./check.sh: types, lint, unit and integration tests, and the backend build, for both halves.
+# "checks" is ./check.sh: types, lint, unit and integration tests, and the backend build, for both halves,
+# followed by the requirements table (requirements/report.mjs).
 # "browser" adds the two-player game in a real headless browser.
 # The run fails when any check fails.
 on:
@@ -33,6 +34,9 @@ jobs:
           (cd frontend && pnpm install --frozen-lockfile --ignore-scripts)
       - name: All checks
         run: ./check.sh
+      # Prints every requirement with its state, and puts the same table on this run's summary page.
+      - name: Requirements table
+        run: node requirements/report.mjs
 
   browser:
     name: browser

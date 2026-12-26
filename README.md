@@ -217,6 +217,27 @@ cd frontend && pnpm install --ignore-scripts && node server.js                  
 | `pnpm run mutate` | both | Stryker: changes the code thousands of ways and lists changes no test notices (report in `reports/mutation/`) |
 | `node rgnv/run.mjs` | root | RGNV: each patch in `rgnv/breaks/` makes one claimed fact false and names, in advance, the tests that must fail; the run checks they fail exactly so, then restores the code. Needs a committed tree; the browser suite takes ~25 min |
 
+### Requirements and their tests
+
+Each decision about how the game should behave has one test named `REQ issue N: ...`, where N is the GitHub
+issue that holds the decision. They live in three files:
+
+| File | Level |
+|---|---|
+| `backend/src/requirements.spec.ts` | backend unit: fruit sizes and types |
+| `backend/test/requirements.e2e-spec.ts` | the real server with real sockets: halves, scores, joining, rooms, modes |
+| `frontend/test/unit/requirements.test.js` | the browser's own logic: how a sliced fruit splits |
+
+`node requirements/report.mjs` (or `./check.sh --requirements`) runs them and prints one row per requirement:
+
+- **MET**: the test passes.
+- **GAP**: the test states wanted behavior that does not hold yet. It is marked as expected to fail (`[GAP]` in its
+  name), so the suite stays green. When the behavior is built, Jest reports the test as unexpectedly passing and
+  the marker is removed.
+- **UNDEFINED**: the requirement is named but not defined well enough to test; its name says what is missing.
+
+The command fails if a met requirement breaks, or if a gap closes while still marked as a gap.
+
 ### How the frontend is laid out
 
 The pages (`landing.js`, `game.js`, `renderer.js`) only read and write the DOM. Every decision lives in

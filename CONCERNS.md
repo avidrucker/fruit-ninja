@@ -191,3 +191,9 @@ Things noticed in this repository that could be a bug, a problem or a point of c
 - **What:** the `browser` job passed on the very next push (commit `afc3972`), which changed only this file. So on GitHub's runner the test has failed once and passed once.
 - **How it is known:** Observed, 2026-12-26.
 - **What would settle it:** running it there many times and reading the failing step's timing.
+
+### C-034: Two requirement tests use numbers Avi has not agreed
+- **What:** in `backend/src/requirements.spec.ts`, "similar in size" is tested as "banana aside, the largest type is at most 1.25 times the smallest", and "a little bigger" as "a banana is bigger than every other type, by at most a quarter". Avi said "similar" and "a little bigger"; the 1.25 is Claude's placeholder.
+- **How it is known:** stated by Claude, who wrote the tests, 2026-12-26.
+- **Why it matters:** these tests decide when issue 15 counts as done.
+- **What would settle it:** Avi confirming or changing the two numbers.

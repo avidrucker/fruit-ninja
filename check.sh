@@ -3,6 +3,7 @@
 #   ./check.sh            types, lint, unit and integration tests (about 30 s)
 #   ./check.sh --browser  also the two-player browser test (about 1 min more)
 #   ./check.sh --rgnv     also the fast RGNV suites, one run per stage (a few minutes; needs a committed tree)
+#   ./check.sh --requirements  also the requirements table: every decision with its state (about 10 s)
 set -eu
 cd "$(dirname "$0")"
 step() { printf '\n== %s\n' "$1"; }
@@ -28,6 +29,7 @@ for arg in "$@"; do
     --rgnv) step "rgnv (fast suites)"
             node rgnv/run.mjs --suite backend-unit --runs 1
             node rgnv/run.mjs --suite frontend-unit --runs 1 ;;
+    --requirements) step "requirements"; node requirements/report.mjs ;;
     *) echo "unknown option: $arg" >&2; exit 2 ;;
   esac
 done
