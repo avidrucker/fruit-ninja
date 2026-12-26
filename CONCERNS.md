@@ -186,3 +186,8 @@ Things noticed in this repository that could be a bug, a problem or a point of c
 - **How it is known:** Observed, 2026-12-26: failed in 1 of 1 runs on GitHub's `ubuntu-latest` runner (commit `1b8c5cb`); passed in 3 of 3 runs in Claude's workspace, each time with the installed Google Chrome given as `HEADLESS_SHELL`.
 - **Not known:** whether it fails every time there, and why. A guess, not checked: the test was written for Playwright's headless shell, and the runner's full Chrome without a graphics card may draw too slowly for the swipe to land.
 - **Why it matters:** a check that fails for reasons other than a broken game trains people to ignore it.
+
+### C-033: Follows C-032. The browser test passed on the next run, so the failure is intermittent
+- **What:** the `browser` job passed on the very next push (commit `afc3972`), which changed only this file. So on GitHub's runner the test has failed once and passed once.
+- **How it is known:** Observed, 2026-12-26.
+- **What would settle it:** running it there many times and reading the failing step's timing.
