@@ -256,3 +256,13 @@ Things noticed in this repository that could be a bug, a problem or a point of c
 - **Not known:** whether the game would draw faster there in Playwright's headless shell, which the test was written for, than in the runner's full Chrome; and Avi's machine's numbers.
 - **What would settle it:** trying the headless shell on the runner; or giving the step more swipes (a longer round in the test).
 - **Related:** issue 35, "Swipe misses: the browser test's swipe sometimes does not cut a fruit; measure it on Avi's Linux machine".
+
+### C-043: Follows C-038. Avi decided the game supports Chrome only; what that means for iPhones is not decided
+- **Decision:** the game supports Google Chrome only. Firefox and Safari are not tested and not used (Avi, voice, 2026-12-26). It is stated in `README.md`, "Supported browser: Google Chrome only". This answers C-038's worry about untested browsers: they are out of scope.
+- **What is still a concern:** on an iPhone or iPad, the app named Chrome draws pages with Safari's engine, not with the engine Chrome uses on a computer or on Android. This is from Claude's memory, not checked today. If it is so, "Chrome only" leaves iPhones untested either way, and earlier in this project Avi asked for the same fruit drawings on iPhone too.
+- **What would settle it:** Avi saying whether iPhones are supported; if they are, opening the game in Chrome on an iPhone and reading the browser's console for the fallback message C-038 describes.
+
+### C-044: Follows C-043. Avi decided: Chrome on Linux and Chrome on Android only; iPhones and iPads are left out for now
+- **Decision:** the game supports Google Chrome on Linux and Google Chrome on an Android phone. iPhones and iPads are ignored for now (Avi, voice, 2026-12-26). It is stated in `README.md`, "Supported browsers: Chrome on Linux and Chrome on Android". This answers C-043's open question.
+- **What is still a concern:** nothing tests Chrome on Android. The browser test runs in Chrome on Linux only, so "supported on Android" is a statement of intent, not a tested fact.
+- **What would settle it:** someone playing a round in Chrome on an Android phone and reporting what they see; or a test that runs there.

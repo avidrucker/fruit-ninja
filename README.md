@@ -41,6 +41,12 @@ A stunning real-time multiplayer fruit ninja game with modern UI design, room-ba
 - **Cross-Platform**: Works seamlessly on desktop, tablet, and mobile
 - **Modern JavaScript**: ES6 modules with clean, maintainable code architecture
 
+## Supported browsers: Chrome on Linux and Chrome on Android
+
+This game supports Google Chrome on Linux and Google Chrome on an Android phone, and nothing else for now
+(Avi, 2026-12-26). Firefox and Safari are not tested and not supported. iPhones and iPads are left out for now,
+in every browser. The browser test runs in Chrome on Linux only; nothing tests Chrome on Android yet.
+
 ## Quick Start
 
 ### Prerequisites
