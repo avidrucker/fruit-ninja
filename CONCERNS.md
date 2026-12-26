@@ -230,3 +230,11 @@ Things noticed in this repository that could be a bug, a problem or a point of c
 - **Not known:** whether issue 33's change makes the step fail more often. It fails at a step that comes before the new image check and failed there before the change, but 3 of 4 against 2 of 4 is too few runs to tell either way.
 - **Why it matters:** the pull request for issue 33 shows a red check that says nothing certain about the change.
 - **What would settle it:** running the job many times on both commits and comparing; or finding why the swipe misses on that runner (the guess in C-032 is still unchecked).
+
+### C-040: Follows C-039. Larger fruit pictures went with more browser test failures on GitHub; pictures are kept at 128 px
+- **What:** the `browser` job's results on GitHub's runner, by the size of the square each fruit picture is drawn into: before issue 33 (emoji text, about 128 px), 2 failures in 8 runs on `integration`; issue 33 at 256 px (commits `42fa0b1`, `811ce95`), 5 failures in 6 runs, at the steps "bob cuts a fruit with a real swipe" and "alice sees the fruit split"; issue 33 at 128 px (commit `cd4ee6a`), 1 failure in 4 runs. C-039's count of 5 in 8 mixed the first two groups.
+- **How it is known:** Observed, 2026-12-26, from the runs listed for those commits. In Claude's workspace the test passed every time at both sizes, including 4 of 4 runs held to one CPU core, so the failure is not reproduced here.
+- **Not known:** why. A guess, not checked: GitHub's runner has no graphics card, larger pictures cost more to draw there, frames come late and the test's swipe misses. The run counts are small; they fit the guess and do not prove it.
+- **What was done:** pictures are kept at 128 px, which is about what the old emoji pictures were, so sharpness is no worse than before issue 33. This is Claude's judgement, for Avi to confirm.
+- **Why it matters:** on a large or high-density screen, a 128 px picture drawn at 150 px or more looks slightly soft; 256 px would be sharper. And the browser test still fails about one run in four for a reason nobody has found.
+- **What would settle it:** finding why the swipe misses on that runner; then choosing the picture size on how it looks, not on what the test tolerates.

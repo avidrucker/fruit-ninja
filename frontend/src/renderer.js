@@ -23,7 +23,10 @@ import { createSound } from "./sound.js";
 
 /** A fruit's picture has empty space around the fruit, so its square is a little larger than the hit circle. */
 const GLYPH_BOX = 1.15;
-/** Each fruit's picture is drawn once into a square this many pixels wide, and reused. */
+/**
+ * Each fruit's picture is drawn once into a square this many pixels wide, and reused. About the size the
+ * old emoji pictures were. At 256 the browser test failed far more often on a machine with no graphics card.
+ */
 const PICTURE_PX = 128;
 const STAIN_MS = 3000;
 const SHAKE_MS = 250;
