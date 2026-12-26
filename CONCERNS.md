@@ -238,3 +238,8 @@ Things noticed in this repository that could be a bug, a problem or a point of c
 - **What was done:** pictures are kept at 128 px, which is about what the old emoji pictures were, so sharpness is no worse than before issue 33. This is Claude's judgement, for Avi to confirm.
 - **Why it matters:** on a large or high-density screen, a 128 px picture drawn at 150 px or more looks slightly soft; 256 px would be sharper. And the browser test still fails about one run in four for a reason nobody has found.
 - **What would settle it:** finding why the swipe misses on that runner; then choosing the picture size on how it looks, not on what the test tolerates.
+
+### C-043: Follows C-038. Avi decided the game supports Chrome only; what that means for iPhones is not decided
+- **Decision:** the game supports Google Chrome only. Firefox and Safari are not tested and not used (Avi, voice, 2026-12-26). It is stated in `README.md`, "Supported browser: Google Chrome only". This answers C-038's worry about untested browsers: they are out of scope.
+- **What is still a concern:** on an iPhone or iPad, the app named Chrome draws pages with Safari's engine, not with the engine Chrome uses on a computer or on Android. This is from Claude's memory, not checked today. If it is so, "Chrome only" leaves iPhones untested either way, and earlier in this project Avi asked for the same fruit drawings on iPhone too.
+- **What would settle it:** Avi saying whether iPhones are supported; if they are, opening the game in Chrome on an iPhone and reading the browser's console for the fallback message C-038 describes.
