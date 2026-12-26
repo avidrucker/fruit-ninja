@@ -22,6 +22,7 @@ A stunning real-time multiplayer fruit ninja game with modern UI design, room-ba
 - **Real-time Matrix**: 100×100 grid updated at 60 FPS with smooth animations
 - **Advanced Slicing**: Mouse/touch slicing with visual trails and particle effects
 - **Dynamic Physics**: Gravity simulation with realistic fruit movement
+- **Side Launch**: Fruit are thrown inward and upward from the left or right edge, slow at the top of their arc, and fall out through the bottom. Start the backend with `FRUIT_SPAWN_MODE=fall` to get the older behavior, where fruit drop from the top
 - **Score System**: Points based on fruit rarity and player skill
 - **Visual Effects**: Slice trails, particle explosions, and smooth transitions
 
