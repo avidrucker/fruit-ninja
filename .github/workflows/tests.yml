@@ -1,0 +1,52 @@
+name: tests
+
+# Runs every automated test of the repository on every push to any branch and on every pull request:
+# the backend's unit specs, its type check and its end-to-end spec, and the front end's specs.
+# The run fails when any of them fails.
+on:
+  push:
+  pull_request:
+
+# Reads the code; changes nothing.
+permissions:
+  contents: read
+
+# A new push to the same branch or pull request stops the run of the push before it.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The pnpm version is the one backend/package.json names in "packageManager".
+      - name: Install pnpm
+        run: npm install --global "$(node -p "require('./package.json').packageManager")"
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Type check
+        run: pnpm exec tsc --noEmit -p tsconfig.json
+      - name: Unit specs
+        run: pnpm test
+      - name: End-to-end spec
+        run: pnpm test:e2e
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The front end's specs use Node's built-in test runner and need nothing installed.
+      - name: Specs
+        run: node --test
