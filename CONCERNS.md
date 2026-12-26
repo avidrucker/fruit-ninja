@@ -1,0 +1,96 @@
+# Concerns
+
+Things noticed in this repository that could be a bug, a problem or a point of confusion, and are worth investigating. A concern is not a confirmed bug and not a decision to do anything.
+
+## How this ledger is kept
+
+- Each entry has an ID (`C-001`, `C-002`, ...), in the order entries were added.
+- An entry is not edited after it is added. New information goes in a new entry that names the entry it follows.
+- "How it is known" is one of:
+  - **Observed**: seen by running the code. The entry says what was run.
+  - **Measured**: a number from a run. The entry says what was run.
+  - **Read**: taken from reading the code only. Not run. It may be wrong.
+  - **Computed**: worked out from other numbers. Not seen in play.
+- When an issue already holds the content, the entry gives the issue's number and headline and does not copy it.
+- Commit hashes say which code the entry is about.
+
+## Entries
+
+### C-001: The front end connects to another person's server
+- **What:** `frontend/src/socket.js` connects to `https://socket.fruitninja.mberrishdev.me`, the server of the author of the repository this one was forked from. The line for `http://localhost:3000` is commented out.
+- **Why it matters:** opening this repository's front end as it is does not show this repository's backend. Backend changes made here (PR 12's side launch, for example) are not what a player sees, and players' games run on a server this project does not control.
+- **How it is known:** Observed, 2026-12-26, commit `7c32ec8`. To play against a local backend, the address had to be rewritten in the test browser.
+- **What would settle it:** make the address configurable, defaulting to this project's own backend.
+- **Related:** issue 13, "Tests that observe and measure score display, tracking and sync across players", lists this as needed before its browser tests can run.
+
+### C-002: Clicking Start Game within about 2 seconds fails
+- **What:** in the waiting room, clicking Start Game about 1.5 seconds after arriving showed "Only room owner can start the game". After waiting 4 seconds it worked.
+- **How it is known:** Observed once, 2026-12-26, commit `7c32ec8`, one player, headless Chrome.
+- **Likely cause (Read):** the room is created on the landing page with one socket; the game page opens a new socket, which joins as a non-owner. Ownership passes to it only when the old socket is removed after a 2-second grace period (`handleDisconnect` in `backend/src/gateway/game/game.gateway.ts`).
+- **What would settle it:** a test that creates a room, changes page, and starts immediately.
+
+### C-003: All rooms share one playfield matrix
+- **What:** `MatrixService` is a single object used for every room. The matrix sent to one room contains the fruit of other rooms.
+- **How it is known:** Observed, 2026-12-26, commit `7c32ec8`, in a throwaway Jest check: two rooms, a fruit spawned only in room B; the matrix sent to room A contained that fruit's id while room A's own fruit list was empty, and both rooms were sent the same matrix object.
+- **Not known:** what a player in room A sees on screen. The client draws from the matrix (`renderMatrix` in `frontend/src/renderer.js`), so room B's fruit may be drawn in room A. Not observed in a browser.
+- **What would settle it:** a browser test with two rooms running at once.
+
+### C-004: In fall mode, fruit never move sideways
+- **What:** the sideways drift is at most 0.3 cells per tick and the position is rounded to a whole cell every tick, so the drift is always rounded away.
+- **How it is known:** Measured, 2026-12-25, commit `10cdf86`: 0 cells of sideways travel over 189 seeded flights.
+- **Why it matters:** only if fall mode is kept as a real mode. Launch mode (PR 12) does not have this.
+
+### C-005: In fall mode, some fruit are removed on their first tick
+- **What:** fall mode can drop a fruit outside columns 10 to 89, which `MatrixService.isInBounds` rejects, so the fruit is removed immediately.
+- **How it is known:** Measured, 2026-12-25, commit `10cdf86`: 11 of 200 seeded fruit.
+- **Why it matters:** about 5% of fall-mode spawns never appear, so the real spawn rate is lower than the code's 5% per tick suggests.
+
+### C-006: Fruit pop in at the sides and vanish above the bottom edge
+- **What:** a fruit is drawn only while its centre is in columns 10 to 89 and rows 0 to 89. In launch mode it appears with its centre already on column 10 or 89, and it disappears at row 90, ten rows above the bottom.
+- **How it is known:** Read (`MatrixService.isInBounds`, and `LAUNCH.leftEdgeX` / `rightEdgeX` in the fruit worker), commit `7c32ec8`. Consistent with the recordings of 2026-12-26, but not checked frame by frame.
+- **What would settle it:** let fruit exist outside the drawn area so they enter and leave past the edges.
+
+### C-007: Two backend spec files and one type check fail
+- **What:** `pnpm test` in `backend` fails `src/app.controller.spec.ts` and `src/gateway/game/game.gateway.spec.ts`, for missing test providers. `tsc --noEmit` reports an error in `test/app.e2e-spec.ts`.
+- **How it is known:** Observed, 2026-12-25, on commit `10cdf86` and again on `7c32ec8`.
+- **Why it matters:** a red suite hides new failures, and the gateway spec is where score tests would go (issue 13).
+
+### C-008: More fruit are in the air since PR 12
+- **What:** the spawn chance is unchanged (5% per tick) and launch-mode flights last about 133 ticks against 89 in fall mode, so on average about 6.7 fruit are in the air, up from about 4.2.
+- **How it is known:** Computed from the measured flight lengths. Not counted in play.
+- **Related:** issue 8, "Spawn fruit in waves with rest beats and a ramp".
+
+### C-009: Joining a game that has started is refused
+- **What:** `joinRoom` in `backend/src/game/room/room.service.ts` returns "Game already started" when the room's game is running. A player who drops and reconnects mid-game arrives on a new socket and sends `join_room`, so may be refused the same way.
+- **How it is known:** Read, commit `7c32ec8`. Not run.
+- **Open question for Avi:** should players be able to join a game that has already started? Asked 2026-12-26, not yet answered.
+- **Related:** issue 13, "Tests that observe and measure score display, tracking and sync across players". Its Story 1 (a late joiner sees the score so far) cannot pass while this holds.
+
+### C-010: The big score number is counted up in each browser
+- **Related:** issue 2, "Suspected: on-screen score increases when any player in the room slices", which holds the content and Avi's decisions of 2026-12-26 (every screen shows one room total plus each player's score; the server maintains the total).
+- **How it is known:** Read, commit `7c32ec8`. Issue 13 is to observe it.
+
+### C-011: A hit fruit may send repeated slice events
+- **Related:** issue 3, "Suspected: a hit fruit triggers repeated slice emits and particle bursts until the next server update", which holds the content.
+- **How it is known:** Read. Not run.
+
+### C-012: The recordings of 2026-12-26 are a poor guide to speed and smoothness
+- **What:** the gameplay videos were made in headless Chrome with software rendering and hold about 8 distinct frames per second (126 distinct frames in 15 seconds).
+- **Why it matters:** motion in them looks jerkier than in a real browser. Avi's feedback that fruit move "a little too fast" came from these recordings.
+- **How it is known:** Measured, 2026-12-26, with ffmpeg's duplicate-frame filter.
+- **Related:** issue 15, "Slow the fruit a little and make fruit sizes nearly equal, bananas no smaller than the rest".
+
+### C-013: The backend's allowed-origins list does not include the front end's own port
+- **What:** `backend/src/main.ts` allows the origins `https://fruitninja.mberrishdev.me`, `http://localhost:3000` and `http://localhost:5500`. `frontend/server.js` serves on port 3050 by default.
+- **How it is known:** Read, commit `7c32ec8`. In the 2026-12-26 session a page served from port 3050 did connect and play, over the websocket transport, so this list did not block it there.
+- **Not known:** whether anything else (an HTTP request from the page, a different transport) is blocked.
+
+### C-014: The repository has no automated checks
+- **What:** there is no `.github` folder and no workflow. PR 12's commit had 0 check runs.
+- **How it is known:** Observed, 2026-12-26.
+- **Related:** issue 11, "Add the label checker (labels.json, check-labels.mjs, workflow) from ceonline-study", would add the first workflow. Nothing yet runs the tests on a pull request.
+
+### C-015: The launch numbers are a first guess
+- **What:** gravity, launch speeds and start rows in `LAUNCH` (`backend/src/game/fruit-worker/fruit-worker.service.ts`) were chosen by arithmetic so the arc stays on the playfield. They were not tuned by playing.
+- **How it is known:** stated by Claude, who chose them, in PR 12.
+- **Related:** issue 15, "Slow the fruit a little and make fruit sizes nearly equal, bananas no smaller than the rest".
