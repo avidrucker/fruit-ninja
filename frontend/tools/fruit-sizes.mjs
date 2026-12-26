@@ -92,7 +92,7 @@ window.view = () => renderer.debugView();
 window.ready = true;
 </script></body></html>`;
 
-const types = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html" };
+const types = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml" };
 const browser = await chromium.launch({
   executablePath: browserPath(),
   headless: true,
@@ -108,7 +108,7 @@ await page.route("**/*", (route) => {
   if (path === "/") return route.fulfill({ contentType: "text/html", body: pageHtml });
   if (path === "/pixi.min.js") return route.fulfill({ contentType: "text/javascript", body: readFileSync(join(frontend, "node_modules/pixi.js/dist/pixi.min.js")) });
   const file = join(frontend, path);
-  if (path.startsWith("/src/") && existsSync(file)) return route.fulfill({ contentType: types[extname(file)] ?? "application/octet-stream", body: readFileSync(file) });
+  if ((path.startsWith("/src/") || path.startsWith("/assets/")) && existsSync(file)) return route.fulfill({ contentType: types[extname(file)] ?? "application/octet-stream", body: readFileSync(file) });
   return route.abort();
 });
 await page.goto("http://fruit-sizes.local/");
@@ -255,7 +255,6 @@ if (proposal) {
       continue;
     }
     const p = proposed[proposed.length - 1];
-    const adjusted = ["moveRightPx", "moveDownPx", "widthPx", "heightPx", "turnDegrees"].filter((key) => typeof wish[key] === "number");
     p.centre = { x: p.centre.x + (wish.moveRightPx ?? 0), y: p.centre.y + (wish.moveDownPx ?? 0) };
     p.movedPx = { x: Math.round((p.movedPx.x + (wish.moveRightPx ?? 0)) * 10) / 10, y: Math.round((p.movedPx.y + (wish.moveDownPx ?? 0)) * 10) / 10 };
     p.widthPx = wish.widthPx ?? p.widthPx;
@@ -265,8 +264,7 @@ if (proposal) {
     p.label =
       `${round ? `circle ${p.widthPx} px across` : `oval ${p.widthPx} × ${p.heightPx} px`}` +
       (p.turnDegrees ? `, turned ${Math.abs(p.turnDegrees)}° ${p.turnDegrees > 0 ? "clockwise" : "counterclockwise"}` : "") +
-      `; centre ${p.movedPx.x} px right, ${p.movedPx.y} px down of today's` +
-      (adjusted.length ? "" : wish.shape === "oval-around-drawing" ? " (fitted to the drawing)" : "");
+      `; centre ${p.movedPx.x} right, ${p.movedPx.y} down of today's (px)`;
   }
 }
 
