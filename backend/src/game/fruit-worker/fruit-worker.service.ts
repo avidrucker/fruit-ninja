@@ -13,6 +13,31 @@ interface FruitConfig {
   radius: number;
   rarity: number;
 }
+
+// How fruit enter the playfield.
+//   'launch': thrown inward and upward from the left or right edge; gravity brings them back down.
+//   'fall':   dropped from the top edge (how the game worked before the launch mode).
+export type SpawnMode = 'launch' | 'fall';
+
+// The launch mode's numbers. Positions are in matrix cells (0..99, y grows downward) and speeds in cells per tick.
+// They are chosen so that every fruit's highest point stays inside the playfield: the tallest throw from the
+// highest start rises about 60 cells from row 62.
+export const LAUNCH = {
+  gravity: 1 / 40,
+  // The first and last columns the matrix accepts a fruit's centre in (see MatrixService.isInBounds).
+  leftEdgeX: 10,
+  rightEdgeX: 89,
+  // The lower part of the playfield, where fruit start.
+  startYMin: 62,
+  startYMax: 85,
+  // Upward speed at the start.
+  upSpeedMin: 1.4,
+  upSpeedMax: 1.75,
+  // Speed toward the middle of the playfield.
+  inwardSpeedMin: 0.2,
+  inwardSpeedMax: 0.5,
+};
+
 @Injectable()
 export class FruitWorkerService implements OnModuleInit {
   private gameRooms: Map<
@@ -20,6 +45,7 @@ export class FruitWorkerService implements OnModuleInit {
     {
       fruits: Fruit[];
       intervalId: NodeJS.Timeout;
+      mode: SpawnMode;
     }
   > = new Map();
 
@@ -75,12 +101,21 @@ export class FruitWorkerService implements OnModuleInit {
     // Remove the auto-start loop
   }
 
-  startGameForRoom(roomCode: string) {
+  // The mode a room gets when none is asked for: 'launch', unless the environment variable FRUIT_SPAWN_MODE is 'fall'.
+  defaultSpawnMode(): SpawnMode {
+    return process.env.FRUIT_SPAWN_MODE === 'fall' ? 'fall' : 'launch';
+  }
+
+  startGameForRoom(
+    roomCode: string,
+    mode: SpawnMode = this.defaultSpawnMode(),
+  ) {
     if (this.gameRooms.has(roomCode)) {
       return; // Game already running for this room
     }
 
     this.gameRooms.set(roomCode, {
+      mode,
       fruits: [],
       intervalId: setInterval(() => {
         this.moveFruitsForRoom(roomCode);
@@ -108,6 +143,29 @@ export class FruitWorkerService implements OnModuleInit {
       baseRadius + (Math.random() * variation * 2 - variation);
 
     const randomSpeed = 1.0 + Math.random();
+
+    if (room.mode === 'launch') {
+      const fromLeft = Math.random() < 0.5;
+      const between = (min: number, max: number) =>
+        min + Math.random() * (max - min);
+      const inward = between(LAUNCH.inwardSpeedMin, LAUNCH.inwardSpeedMax);
+
+      room.fruits.push(
+        new Fruit({
+          name: fruitConfig.name,
+          symbol: fruitConfig.symbol,
+          radius: Math.max(0.5, randomRadius),
+          score: fruitConfig.score,
+          speed: randomSpeed,
+          initialSpeed: randomSpeed,
+          x: fromLeft ? LAUNCH.leftEdgeX : LAUNCH.rightEdgeX,
+          y: between(LAUNCH.startYMin, LAUNCH.startYMax),
+          dx: fromLeft ? inward : -inward,
+          dy: -between(LAUNCH.upSpeedMin, LAUNCH.upSpeedMax), // negative is up the screen
+        }),
+      );
+      return;
+    }
 
     const fruit = new Fruit({
       name: fruitConfig.name,
@@ -179,22 +237,26 @@ export class FruitWorkerService implements OnModuleInit {
 
     if (Math.random() < 0.05) this.spawnFruitForRoom(roomCode);
 
-    this.applyGravityForRoom(roomCode);
+    if (room.mode === 'launch') {
+      this.moveLaunchedFruits(room);
+    } else {
+      this.applyGravityForRoom(roomCode);
 
-    for (const f of room.fruits) {
-      this.matrix.clearFruit(f);
-    }
-
-    for (const f of room.fruits) {
-      f.x = Math.round(f.x + f.dx * f.initialSpeed);
-      f.y = Math.round(f.y + f.dy);
-
-      if (!this.matrix.isInBounds(f.x, f.y)) {
-        room.fruits = room.fruits.filter((ff) => ff.id !== f.id);
-        continue;
+      for (const f of room.fruits) {
+        this.matrix.clearFruit(f);
       }
 
-      this.matrix.drawFruit(f);
+      for (const f of room.fruits) {
+        f.x = Math.round(f.x + f.dx * f.initialSpeed);
+        f.y = Math.round(f.y + f.dy);
+
+        if (!this.matrix.isInBounds(f.x, f.y)) {
+          room.fruits = room.fruits.filter((ff) => ff.id !== f.id);
+          continue;
+        }
+
+        this.matrix.drawFruit(f);
+      }
     }
 
     this.events.broadcastMatrix({
@@ -204,13 +266,43 @@ export class FruitWorkerService implements OnModuleInit {
         id: f.id,
         name: f.name,
         symbol: f.symbol,
-        x: f.x,
-        y: f.y,
+        // Whole cells: launched fruit keep fractions of a cell between ticks, and clients expect whole numbers.
+        x: Math.round(f.x),
+        y: Math.round(f.y),
         speed: f.initialSpeed || f.speed,
         score: f.score,
         radius: f.radius,
       })),
     });
+  }
+
+  // One tick of the launch mode: gravity, then movement. A fruit keeps its exact position (fractions of a cell)
+  // from tick to tick, so the slow part of its arc near the top is not lost to rounding; only the matrix cell it
+  // is drawn in is a whole number. A fruit is removed once it is back inside the rows of the matrix but outside
+  // the cells the matrix accepts, which is how it leaves through the bottom or a side.
+  private moveLaunchedFruits(room: { fruits: Fruit[] }) {
+    const onMatrix = (f: Fruit) => Math.round(f.y) >= 0;
+
+    for (const f of room.fruits) {
+      if (onMatrix(f)) this.matrix.clearFruit(f);
+    }
+
+    const kept: Fruit[] = [];
+    for (const f of room.fruits) {
+      f.dy += LAUNCH.gravity;
+      f.x += f.dx;
+      f.y += f.dy;
+
+      if (!onMatrix(f)) {
+        kept.push(f); // above the top row: not drawn, and it will come back down
+        continue;
+      }
+      if (!this.matrix.isInBounds(Math.round(f.x), Math.round(f.y))) continue;
+
+      this.matrix.drawFruit(f);
+      kept.push(f);
+    }
+    room.fruits = kept;
   }
 
   // Utility methods for game control
