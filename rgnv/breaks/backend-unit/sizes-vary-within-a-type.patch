@@ -1,0 +1,20 @@
+claim: every fruit of one type is exactly the same size, with no random change
+arm: prove
+suite: backend-unit
+break: each fruit's size is its type's size changed at random by up to 5%
+kill: the world and the fruit gives every fruit exactly its type's size and symbol
+kill: Requirements: fruit REQ issue 15: every fruit of one type has exactly the same radius, with no random change
+
+diff --git a/backend/src/game/fruit-physics.ts b/backend/src/game/fruit-physics.ts
+index 508afa5..1391299 100644
+--- a/backend/src/game/fruit-physics.ts
++++ b/backend/src/game/fruit-physics.ts
+@@ -63,7 +63,7 @@ export function launchFruit(
+   const { width: W, height: H } = world;
+   const type = FRUIT_TYPES[Math.min(FRUIT_TYPES.length - 1, Math.floor(rng() * FRUIT_TYPES.length))];
+   // Every fruit of a type is exactly its type's size: no random change.
+-  const radius = type.radius;
++  const radius = type.radius * between(rng, 0.95, 1.05);
+   const roll = rng();
+   let from: FieldPoint;
+   let apex: FieldPoint;

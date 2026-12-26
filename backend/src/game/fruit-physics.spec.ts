@@ -3,7 +3,6 @@ import type { LaunchedFruit } from '../shared/protocol';
 import {
   FRUIT_TYPES,
   SIDE_SHARE,
-  SIZE_JITTER,
   SLICE_TOLERANCE,
   SLICE_WINDOW_MS,
   WORLD,
@@ -63,14 +62,15 @@ describe('the world and the fruit', () => {
     expect(mean / H).toBeLessThan(0.2);
   });
 
-  it('keeps sizes close: the largest type is at most 1.6 times the smallest, each within ±5%', () => {
+  it('keeps sizes close: the largest type is at most 1.6 times the smallest', () => {
     const radii = FRUIT_TYPES.map((t) => t.radius);
     expect(Math.max(...radii) / Math.min(...radii)).toBeLessThanOrEqual(1.6);
-    expect(SIZE_JITTER).toBe(0.05);
+  });
+
+  it('gives every fruit exactly its type\'s size and symbol', () => {
     for (const f of launches(500)) {
       const type = FRUIT_TYPES.find((t) => t.name === f.name)!;
-      expect(f.radius).toBeGreaterThanOrEqual(type.radius * 0.95 - 1e-9);
-      expect(f.radius).toBeLessThanOrEqual(type.radius * 1.05 + 1e-9);
+      expect(f.radius).toBe(type.radius);
       expect(f.symbol).toBe(type.symbol);
     }
   });
@@ -88,11 +88,6 @@ describe('the world and the fruit', () => {
     expect(launchFruit(() => 1, ids, 0).name).toBe(FRUIT_TYPES[FRUIT_TYPES.length - 1].name);
   });
 
-  it('spreads each type over its whole ±5% size range', () => {
-    const ratios = launches(500).map((f) => f.radius / FRUIT_TYPES.find((t) => t.name === f.name)!.radius);
-    expect(Math.min(...ratios)).toBeLessThan(0.96);
-    expect(Math.max(...ratios)).toBeGreaterThan(1.04);
-  });
 });
 
 describe('the arc (the contract the browser shares, arc-cases.json)', () => {

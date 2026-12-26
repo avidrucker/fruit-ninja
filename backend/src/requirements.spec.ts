@@ -42,7 +42,7 @@ describe('Requirements: fruit', () => {
     for (const n of counts.values()) expect(n).toBeGreaterThan(100);
   });
 
-  gap('issue 15: every fruit of one type has exactly the same radius, with no random change', () => {
+  met('issue 15: every fruit of one type has exactly the same radius, with no random change', () => {
     const radii = new Map<string, Set<number>>();
     for (const f of manyFruit()) radii.set(f.name, (radii.get(f.name) ?? new Set()).add(f.radius));
     for (const [name, seen] of radii) {

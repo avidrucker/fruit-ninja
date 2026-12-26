@@ -12,7 +12,7 @@ export type Rng = () => number;
 export interface FruitConfig {
   name: string;
   symbol: FruitSymbol;
-  /** Radius in field units. About 18% of the field's height across on average; see SIZE_JITTER. */
+  /** Radius in field units, the same for every fruit of this type. About 18% of the field's height across on average. */
   radius: number;
 }
 
@@ -30,8 +30,6 @@ export const FRUIT_TYPES: readonly FruitConfig[] = [
   { name: 'Cherry', symbol: '🍒', radius: 6.5 },
 ];
 
-/** Each fruit is its type's size ± this fraction. */
-export const SIZE_JITTER = 0.05;
 /** Share of fruit thrown in from each side; the rest come up from the bottom. */
 export const SIDE_SHARE = 0.125;
 
@@ -64,7 +62,8 @@ export function launchFruit(
 ): LaunchedFruit {
   const { width: W, height: H } = world;
   const type = FRUIT_TYPES[Math.min(FRUIT_TYPES.length - 1, Math.floor(rng() * FRUIT_TYPES.length))];
-  const radius = type.radius * between(rng, 1 - SIZE_JITTER, 1 + SIZE_JITTER);
+  // Every fruit of a type is exactly its type's size: no random change.
+  const radius = type.radius;
   const roll = rng();
   let from: FieldPoint;
   let apex: FieldPoint;
