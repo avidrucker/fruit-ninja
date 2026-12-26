@@ -203,3 +203,9 @@ Things noticed in this repository that could be a bug, a problem or a point of c
 - **What is still a concern:** no source found so far gives Fruit Ninja's fruit sizes as numbers. One fan wiki (NamuWiki, read 2026-12-26) gives only comparisons in words: the watermelon is large; mango and pineapple are slightly smaller than a watermelon; strawberry and kiwi are about the size of an apple.
 - **What would settle it:** measuring each fruit's width and height in screenshots of the real game, as a share of the screen's height.
 - **Related:** issue 15, "Slow the fruit a little; one fixed size per fruit type, similar across types, bananas a little bigger".
+
+### C-036: A fruit is drawn larger than the circle a swipe must touch, and its emoji is stretched to a square
+- **What:** on a 1280 × 720 playfield the apple's hit circle is 128 px across, and the drawn apple measures 124 × 148 px. Every fruit type is taller than its hit circle (the pineapple: circle 152 px, drawn 96 × 175 px). The renderer sets each fruit's picture to the same width and height (`sprite.width = sprite.height` in `addFruit`, `frontend/src/renderer.js`), whatever the emoji's own shape.
+- **How it is known:** Measured, 2026-12-26, commit `0010e64` plus the `fruit-sizes` script: `cd frontend && pnpm run fruit-sizes`, in Google Chrome on Linux (Noto Color Emoji). Other devices draw other emoji shapes, so their numbers will differ.
+- **Why it matters:** a swipe through the visible top or bottom of a fruit can miss; and "the size of a fruit" has two answers, the hit circle and the picture. Avi is about to choose a size for every fruit (issue 15), and needs to say which of the two he is choosing.
+- **What would settle it:** Avi deciding whether a size means the hit circle or the drawn picture, and whether the two should match.

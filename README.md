@@ -238,6 +238,15 @@ issue that holds the decision. They live in three files:
 
 The command fails if a met requirement breaks, or if a gap closes while still marked as a gap.
 
+### A picture of every fruit with its sizes
+
+`cd frontend && pnpm run fruit-sizes` (after `cd backend && pnpm run build`) draws one fruit of every type with
+the game's own renderer, standing still on a 1280 × 720 playfield, and writes `frontend/tools/out/fruit-sizes.png`
+and `fruit-sizes.json`. Beside each fruit: its radius in field units and pixels, the width of the circle a swipe
+must touch, and the measured width and height of what the emoji covers. Run it again after changing a size to
+see the change. The emoji are drawn in the font of the browser the script runs in; other devices draw them
+differently.
+
 ### How the frontend is laid out
 
 The pages (`landing.js`, `game.js`, `renderer.js`) only read and write the DOM. Every decision lives in

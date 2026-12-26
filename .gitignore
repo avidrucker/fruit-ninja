@@ -31,3 +31,6 @@ rgnv/out/
 # Stryker mutation testing
 .stryker-tmp/
 reports/
+
+# Pictures and numbers written by frontend/tools scripts
+frontend/tools/out/
